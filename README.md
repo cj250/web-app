@@ -1,0 +1,100 @@
+# Task Tracking Application — UEDCL Internship Project
+
+A task-tracking web app with authentication, role-based access control, and
+project/task management, built with TanStack Start (React 19), Prisma, and
+SQLite.
+
+## Tech stack
+
+- **Frontend**: React 19, TanStack Router, Tailwind CSS, shadcn/Radix UI
+- **Backend**: TanStack Start server functions (`src/server.ts`)
+- **Database**: SQLite via Prisma ORM
+- **Auth**: JWT access tokens (15 min) + rotating refresh tokens (7 days), bcrypt password hashing
+
+## Prerequisites
+
+- Node.js 20+
+- npm
+
+## Setup (local development)
+
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Copy the environment template and fill in your own secret
+cp .env.example .env
+# then edit .env and set AUTH_TOKEN_SECRET to a random string, e.g.:
+#   node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+
+# 3. Generate the Prisma client (required after every schema.prisma change)
+npx prisma generate
+
+# 4. Apply database migrations
+npx prisma migrate deploy
+
+# 5. Seed the database with test accounts
+npx tsx prisma/seed.ts
+
+# 6. Start the dev server
+npm run dev
+```
+
+The app will be available at the URL printed in your terminal (typically `http://localhost:3000`).
+
+## Seeded login credentials
+
+| Role  | Email             | Password  |
+|-------|-------------------|-----------|
+| Admin | admin@tasks.app   | admin123  |
+| User  | user@tasks.app    | user123   |
+
+## Running tests
+
+```bash
+npm run test
+```
+
+Covers input validation, rate limiting, project permission logic, and task
+validation helpers (`src/lib/__tests__`, `src/hooks/__tests__`).
+
+## Project structure
+
+```
+prisma/           Database schema, migrations, seed script
+src/
+  routes/         Pages (file-based routing): login, register, dashboard,
+                   board, projects, projects/$projectId, admin
+  lib/            Server-side logic: auth/session, users-store, tasks-store,
+                   projects-store, validation, rate-limit, security headers
+  hooks/          Client-side data hooks: use-auth, use-tasks, use-projects
+  components/     Shared UI components
+  server.ts       API entry point (/api/* routes) and SSR handler
+```
+
+## Roles
+
+- **ADMIN** — full access, manages user roles
+- **EDITOR** — can manage users, assign tasks to others, and manage any project
+- **USER** — manages their own tasks and any projects they own
+
+## Security notes
+
+- Passwords are hashed with bcrypt; never stored or logged in plain text
+- All database queries go through Prisma (parameterized — no raw SQL string
+  concatenation, no SQL injection surface)
+- React escapes all rendered output by default (no XSS from task titles/descriptions)
+- Login and registration are rate-limited (in-memory, per-IP)
+- Responses include standard security headers (CSP, X-Frame-Options,
+  X-Content-Type-Options, Referrer-Policy) — see `src/lib/security.ts`
+- `AUTH_TOKEN_SECRET` must be set via environment variable, never hardcoded
+
+## Known limitations
+
+- The rate limiter and refresh-token store are in-memory, so they reset on
+  server restart and don't share state across multiple server instances.
+  Fine for a single-instance deployment; would need a shared store (e.g.
+  Redis) for horizontal scaling.
+- There is no per-project membership model yet — every authenticated user
+  can see every project; only the owner (or an ADMIN/EDITOR) can edit or
+  delete one.
