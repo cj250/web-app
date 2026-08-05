@@ -33,32 +33,50 @@ async function fetchJson<T>(url: string, init: RequestInit): Promise<T> {
   return response.json();
 }
 
+// Multiple components can independently discover an expired/missing access
+// token at nearly the same time (e.g. on a hard page refresh, before the
+// initial session restore has finished). Refresh tokens are single-use and
+// rotated on the server, so if two requests both try to redeem the same
+// refresh token concurrently, only one succeeds and the other is signed out
+// even though the session was actually still valid. Sharing one in-flight
+// promise across all callers means only one request is ever sent.
+let inFlightRefresh: Promise<{ user: PublicUser; accessToken: string } | null> | null = null;
+
 export async function refreshSession(): Promise<{ user: PublicUser; accessToken: string } | null> {
   if (typeof window === "undefined") return null;
+  if (inFlightRefresh) return inFlightRefresh;
+
+  inFlightRefresh = (async () => {
+    try {
+      // Try cookie-based refresh first
+      let data = null;
+      try {
+        data = await fetchJson<{ user: PublicUser; accessToken: string; refreshToken?: string }>(AUTH_REFRESH_PATH, {
+          method: "POST",
+        });
+      } catch (err) {
+        // If cookie-based refresh failed, try fallback token from localStorage (dev fallback)
+        const fallback = getFallbackRefreshToken();
+        if (!fallback) throw err;
+        data = await fetchJson<{ user: PublicUser; accessToken: string; refreshToken?: string }>(AUTH_REFRESH_PATH, {
+          method: "POST",
+          body: JSON.stringify({ token: fallback }),
+        });
+      }
+
+      setAccessToken(data.accessToken);
+      if ((data as any).refreshToken) setFallbackRefreshToken((data as any).refreshToken);
+      return data;
+    } catch {
+      setAccessToken(null);
+      return null;
+    }
+  })();
 
   try {
-    // Try cookie-based refresh first
-    let data = null;
-    try {
-      data = await fetchJson<{ user: PublicUser; accessToken: string; refreshToken?: string }>(AUTH_REFRESH_PATH, {
-        method: "POST",
-      });
-    } catch (err) {
-      // If cookie-based refresh failed, try fallback token from localStorage (dev fallback)
-      const fallback = getFallbackRefreshToken();
-      if (!fallback) throw err;
-      data = await fetchJson<{ user: PublicUser; accessToken: string; refreshToken?: string }>(AUTH_REFRESH_PATH, {
-        method: "POST",
-        body: JSON.stringify({ token: fallback }),
-      });
-    }
-    
-    setAccessToken(data.accessToken);
-    if ((data as any).refreshToken) setFallbackRefreshToken((data as any).refreshToken);
-    return data;
-  } catch {
-    setAccessToken(null);
-    return null;
+    return await inFlightRefresh;
+  } finally {
+    inFlightRefresh = null;
   }
 }
 

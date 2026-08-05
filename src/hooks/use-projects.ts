@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { authFetch } from "../lib/auth";
+import { useAuth } from "./use-auth";
 
 export type ProjectStatus = "active" | "archived";
 
@@ -15,6 +16,7 @@ export type Project = {
 };
 
 export function useProjects() {
+  const { ready } = useAuth();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -32,8 +34,9 @@ export function useProjects() {
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
     refresh();
-  }, [refresh]);
+  }, [refresh, ready]);
 
   const createProject = useCallback(
     async (input: { name: string; description?: string }) => {

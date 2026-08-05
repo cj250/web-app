@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { authFetch } from "../lib/auth";
+import { useAuth } from "./use-auth";
 
 export type Priority = "low" | "med" | "high";
 export type TaskStatus = "todo" | "in_progress" | "done";
@@ -65,11 +66,13 @@ async function fetchTasks(projectId?: string): Promise<Task[]> {
 // the hook to a single project (used by the project detail page).
 export function useTasks(opts?: { projectId?: string }) {
   const projectId = opts?.projectId;
+  const { ready } = useAuth();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const mounted = useRef(true);
 
   useEffect(() => {
+    if (!ready) return;
     mounted.current = true;
     setHydrated(false);
     fetchTasks(projectId).then((loaded) => {
@@ -81,7 +84,7 @@ export function useTasks(opts?: { projectId?: string }) {
     return () => {
       mounted.current = false;
     };
-  }, [projectId]);
+  }, [projectId, ready]);
 
   const addTask = useCallback(
     (input: Omit<Task, "id" | "createdAt" | "status"> & { status?: TaskStatus }) => {
