@@ -342,6 +342,13 @@ async function handleReset(request: Request): Promise<Response> {
     return jsonResponse({ error: "Reset is disabled in production." }, { status: 403 });
   }
 
+  // Even in development, require a token set in .env so this can't be
+  // triggered by any page/script that merely knows the URL.
+  const devSecret = process.env.DEV_RESET_TOKEN;
+  if (!devSecret || request.headers.get("x-dev-reset-token") !== devSecret) {
+    return jsonResponse({ error: "Missing or invalid dev reset token." }, { status: 403 });
+  }
+
   try {
     await prisma.user.deleteMany({});
     const admin = await createUser("Admin User", "admin@tasks.app", "admin123", "ADMIN");
