@@ -523,6 +523,9 @@ function TaskRow({
           </button>
         </div>
       </div>
+      <div className="mt-2 ml-9 flex items-center gap-2 text-xs text-muted-foreground">
+        <span>Assigned to: {task.assignee?.name ?? "Unassigned"}</span>
+      </div>
       {(task.description || task.category || task.dueDate) && (
         <div className="mt-2 ml-9 flex flex-wrap items-center gap-2 sm:hidden">
           {task.category && (

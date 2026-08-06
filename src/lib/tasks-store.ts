@@ -14,6 +14,7 @@ export type TaskDto = {
   description?: string;
   userId: string;
   projectId?: string;
+  assignee?: { id: string; name: string; email: string };
 };
 
 type DbTask = {
@@ -29,7 +30,15 @@ type DbTask = {
   projectId: string | null;
 };
 
-function toDto(task: DbTask): TaskDto {
+type DbTaskWithUser = DbTask & {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+  };
+};
+
+function toDto(task: DbTaskWithUser): TaskDto {
   return {
     id: task.id,
     title: task.title,
@@ -41,6 +50,11 @@ function toDto(task: DbTask): TaskDto {
     description: task.description ?? undefined,
     userId: task.userId,
     projectId: task.projectId ?? undefined,
+    assignee: {
+      id: task.user.id,
+      name: task.user.name,
+      email: task.user.email,
+    },
   };
 }
 
@@ -48,6 +62,7 @@ export async function listTasksForUser(userId: string, opts?: { projectId?: stri
   const tasks = await prisma.task.findMany({
     where: { userId, ...(opts?.projectId ? { projectId: opts.projectId } : {}) },
     orderBy: { createdAt: "desc" },
+    include: { user: { select: { id: true, name: true, email: true } } },
   });
   return tasks.map(toDto);
 }
@@ -56,6 +71,7 @@ export async function listAllTasks(opts?: { projectId?: string }): Promise<TaskD
   const tasks = await prisma.task.findMany({
     where: opts?.projectId ? { projectId: opts.projectId } : undefined,
     orderBy: { createdAt: "desc" },
+    include: { user: { select: { id: true, name: true, email: true } } },
   });
   return tasks.map(toDto);
 }
@@ -83,6 +99,7 @@ export async function createTask(
       description: input.description,
       projectId: input.projectId ?? null,
     },
+    include: { user: { select: { id: true, name: true, email: true } } },
   });
   return toDto(task);
 }
@@ -121,7 +138,11 @@ export async function updateTask(
     data.userId = patch.userId;
   }
 
-  const task = await prisma.task.update({ where: { id }, data });
+  const task = await prisma.task.update({
+    where: { id },
+    data,
+    include: { user: { select: { id: true, name: true, email: true } } },
+  });
   return toDto(task);
 }
 

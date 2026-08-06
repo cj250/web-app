@@ -131,27 +131,32 @@ function ProjectDetail() {
                 {tasks.map((task) => (
                   <li
                     key={task.id}
-                    className="flex items-center justify-between rounded-lg border border-border bg-surface-elevated px-4 py-3"
+                    className="rounded-lg border border-border bg-surface-elevated px-4 py-3"
                   >
-                    <button
-                      onClick={() => cycleStatus(task.id)}
-                      className="text-left text-sm text-foreground hover:underline"
-                    >
-                      <span
-                        className={task.status === "done" ? "text-muted-foreground line-through" : undefined}
+                    <div className="flex items-start justify-between gap-4">
+                      <button
+                        onClick={() => cycleStatus(task.id)}
+                        className="text-left text-sm text-foreground hover:underline"
                       >
-                        {task.title}
-                      </span>
-                      <span className="ml-2 text-xs text-muted-foreground">
-                        {task.status === "in_progress" ? "In progress" : task.status === "done" ? "Done" : "To do"}
-                      </span>
-                    </button>
-                    <button
-                      onClick={() => removeTask(task.id)}
-                      className="text-xs text-muted-foreground hover:text-destructive"
-                    >
-                      Remove
-                    </button>
+                        <span
+                          className={task.status === "done" ? "text-muted-foreground line-through" : undefined}
+                        >
+                          {task.title}
+                        </span>
+                        <span className="ml-2 text-xs text-muted-foreground">
+                          {task.status === "in_progress" ? "In progress" : task.status === "done" ? "Done" : "To do"}
+                        </span>
+                      </button>
+                      <button
+                        onClick={() => removeTask(task.id)}
+                        className="text-xs text-muted-foreground hover:text-destructive"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Assigned to: {task.assignee?.name ?? "Unassigned"}
+                    </p>
                   </li>
                 ))}
               </ul>

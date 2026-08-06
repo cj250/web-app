@@ -15,6 +15,7 @@ export type Task = {
   description?: string;
   userId?: string;
   projectId?: string;
+  assignee?: { id: string; name: string; email: string };
 };
 
 export const MAX_TITLE = 140;
@@ -129,7 +130,14 @@ export function useTasks(opts?: { projectId?: string }) {
     authFetch(`/api/tasks/${id}`, {
       method: "PATCH",
       body: JSON.stringify(patch),
-    }).catch(() => {});
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.task) {
+          setTasks((prev) => prev.map((t) => (t.id === id ? data.task : t)));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const removeTask = useCallback((id: string) => {
