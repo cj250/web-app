@@ -91,10 +91,21 @@ src/
 
 ## Known limitations
 
-- The rate limiter and refresh-token store are in-memory, so they reset on
-  server restart and don't share state across multiple server instances.
-  Fine for a single-instance deployment; would need a shared store (e.g.
-  Redis) for horizontal scaling.
+- The rate limiter is in-memory, so it resets on server restart and doesn't
+  share state across multiple server instances. Refresh tokens no longer
+  have this limitation — they're stored in the database (see below) — but
+  a multi-instance deployment would still need a shared rate-limit store
+  (e.g. Redis).
 - There is no per-project membership model yet — every authenticated user
   can see every project; only the owner (or an ADMIN/EDITOR) can edit or
   delete one.
+
+## Refresh token storage
+
+Refresh tokens are persisted in the `RefreshToken` table (see
+`prisma/schema.prisma`), not kept in memory. Only a SHA-256 hash of each
+token is stored, never the raw token itself, so a database leak alone
+doesn't expose usable credentials. Each token is single-use: redeeming one
+via `/api/auth/refresh` deletes it and issues a new one in the same
+database transaction (`src/lib/refresh-store.ts`). Expired tokens are
+cleaned up both lazily (on lookup) and via an hourly sweep.

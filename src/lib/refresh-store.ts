@@ -1,3 +1,12 @@
+import { prisma } from "./prisma";
+
+// Expired tokens are also removed lazily on lookup (see findRefreshSession),
+// but this catches ones that are never looked up again (e.g. a user who
+// never returns) so the table doesn't grow unbounded over time.
+setInterval(() => {
+  prisma.refreshToken.deleteMany({ where: { expiresAt: { lt: new Date() } } }).catch(() => {});
+}, 60 * 60 * 1000).unref?.();
+
 type RefreshSession = {
   tokenHash: string;
   userId: string;
@@ -5,8 +14,6 @@ type RefreshSession = {
   expiresAt: number;
   lastUsedAt: number;
 };
-
-const refreshSessions = new Map<string, RefreshSession>();
 
 async function hashRefreshToken(token: string): Promise<string> {
   const encoder = new TextEncoder();
@@ -22,54 +29,68 @@ export async function createRefreshSession(
   expiresAt: number,
 ): Promise<void> {
   const tokenHash = await hashRefreshToken(token);
-  refreshSessions.set(tokenHash, {
-    tokenHash,
-    userId,
-    issuedAt: Date.now(),
-    expiresAt,
-    lastUsedAt: Date.now(),
+  await prisma.refreshToken.create({
+    data: {
+      tokenHash,
+      userId,
+      expiresAt: new Date(expiresAt),
+    },
   });
 }
 
 export async function findRefreshSession(token: string): Promise<RefreshSession | null> {
   const tokenHash = await hashRefreshToken(token);
-  const session = refreshSessions.get(tokenHash) ?? null;
-  if (!session) return null;
-  if (Date.now() > session.expiresAt) {
-    refreshSessions.delete(tokenHash);
+  const record = await prisma.refreshToken.findUnique({ where: { tokenHash } });
+  if (!record) return null;
+
+  if (Date.now() > record.expiresAt.getTime()) {
+    // Expired — clean it up and treat it as not found.
+    await prisma.refreshToken.delete({ where: { tokenHash } }).catch(() => {});
     return null;
   }
-  session.lastUsedAt = Date.now();
-  return session;
+
+  const updated = await prisma.refreshToken.update({
+    where: { tokenHash },
+    data: { lastUsedAt: new Date() },
+  });
+
+  return {
+    tokenHash: updated.tokenHash,
+    userId: updated.userId,
+    issuedAt: updated.issuedAt.getTime(),
+    expiresAt: updated.expiresAt.getTime(),
+    lastUsedAt: updated.lastUsedAt.getTime(),
+  };
 }
 
 export async function rotateRefreshSession(oldToken: string, newToken: string, expiresAt: number): Promise<boolean> {
   const oldHash = await hashRefreshToken(oldToken);
-  const session = refreshSessions.get(oldHash);
-  if (!session) return false;
+  const existing = await prisma.refreshToken.findUnique({ where: { tokenHash: oldHash } });
+  if (!existing) return false;
 
-  refreshSessions.delete(oldHash);
   const newHash = await hashRefreshToken(newToken);
-  refreshSessions.set(newHash, {
-    tokenHash: newHash,
-    userId: session.userId,
-    issuedAt: Date.now(),
-    expiresAt,
-    lastUsedAt: Date.now(),
-  });
+
+  // Delete-then-create in a single transaction so a lookup between the two
+  // steps can never see a state where neither token is valid.
+  await prisma.$transaction([
+    prisma.refreshToken.delete({ where: { tokenHash: oldHash } }),
+    prisma.refreshToken.create({
+      data: {
+        tokenHash: newHash,
+        userId: existing.userId,
+        expiresAt: new Date(expiresAt),
+      },
+    }),
+  ]);
 
   return true;
 }
 
 export async function revokeRefreshSession(token: string): Promise<void> {
   const tokenHash = await hashRefreshToken(token);
-  refreshSessions.delete(tokenHash);
+  await prisma.refreshToken.delete({ where: { tokenHash } }).catch(() => {});
 }
 
 export async function revokeRefreshSessionsForUser(userId: string): Promise<void> {
-  for (const [key, session] of refreshSessions.entries()) {
-    if (session.userId === userId) {
-      refreshSessions.delete(key);
-    }
-  }
+  await prisma.refreshToken.deleteMany({ where: { userId } });
 }
