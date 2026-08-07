@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import { useRequireAuth } from "@/lib/route-guards";
 import { useProjects } from "@/hooks/use-projects";
-import { useTasks, validateTitle, type Priority } from "@/hooks/use-tasks";
+import { useTasks, validateTitle, completionPercent, type Priority } from "@/hooks/use-tasks";
 import { authFetch } from "@/lib/auth";
 import type { Project } from "@/hooks/use-projects";
 
@@ -20,10 +20,12 @@ function ProjectDetail() {
   const { updateProject } = useProjects();
   const [project, setProject] = useState<Project | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const { tasks, hydrated, addTask, cycleStatus, removeTask } = useTasks({ projectId });
+  const { tasks, hydrated, addTask, cycleStatus, removeTask, toggleAssigneeCompletion } = useTasks({ projectId });
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<Priority>("med");
   const [formError, setFormError] = useState<string | null>(null);
+  const [allUsers, setAllUsers] = useState<{ id: string; name: string; email: string }[]>([]);
+  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (!ready) return;
@@ -35,6 +37,19 @@ function ProjectDetail() {
       })
       .catch((err) => setLoadError(err instanceof Error ? err.message : "Unable to load project."));
   }, [ready, projectId]);
+
+  useEffect(() => {
+    if (!ready || !user) return;
+    if (user.role !== "ADMIN" && user.role !== "EDITOR") return;
+    authFetch("/api/users")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.users)) {
+          setAllUsers(data.users.map((u: any) => ({ id: u.id, name: u.name, email: u.email })));
+        }
+      })
+      .catch(() => {});
+  }, [ready, user]);
 
   if (!ready || !user) return null;
 
@@ -48,8 +63,14 @@ function ProjectDetail() {
       setFormError(result.error);
       return;
     }
-    addTask({ title: result.value, priority, projectId });
+    addTask({
+      title: result.value,
+      priority,
+      projectId,
+      assigneeIds: assigneeIds.length > 0 ? assigneeIds : undefined,
+    });
     setTitle("");
+    setAssigneeIds([]);
   };
 
   return (
@@ -118,6 +139,38 @@ function ProjectDetail() {
                   Add task
                 </button>
               </div>
+              {(user.role === "ADMIN" || user.role === "EDITOR") && allUsers.length > 0 ? (
+                <div className="mt-3 flex flex-col gap-1">
+                  <label className="text-xs text-muted-foreground">
+                    Assign to (leave empty for yourself; pick several to share the task)
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {allUsers.map((u) => {
+                      const checked = assigneeIds.includes(u.id);
+                      return (
+                        <label
+                          key={u.id}
+                          className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${
+                            checked ? "border-accent-warm bg-accent-warm/10 text-foreground" : "border-border text-muted-foreground"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) =>
+                              setAssigneeIds((prev) =>
+                                e.target.checked ? [...prev, u.id] : prev.filter((id) => id !== u.id),
+                              )
+                            }
+                            className="sr-only"
+                          />
+                          {u.name}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
             </form>
 
             {!hydrated ? (
@@ -154,9 +207,37 @@ function ProjectDetail() {
                         Remove
                       </button>
                     </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Assigned to: {task.assignee?.name ?? "Unassigned"}
-                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+                      {task.assignedBy ? <span>Assigned by: {task.assignedBy.name}</span> : null}
+                      {task.assignees.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {task.assignees.map((a) => (
+                            <label
+                              key={a.userId}
+                              className={`flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 ${
+                                a.completed ? "border-accent-warm/60 bg-accent-warm/10 text-foreground" : "border-border"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={a.completed}
+                                onChange={(e) => toggleAssigneeCompletion(task.id, a.userId, e.target.checked)}
+                                disabled={a.userId !== user.id}
+                                className="h-3 w-3"
+                              />
+                              {a.name}
+                            </label>
+                          ))}
+                          {task.assignees.length > 1 ? (
+                            <span className="rounded-full bg-muted px-2 py-0.5 font-medium text-foreground">
+                              {completionPercent(task)}% complete
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <span>Unassigned</span>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -167,3 +248,4 @@ function ProjectDetail() {
     </div>
   );
 }
+

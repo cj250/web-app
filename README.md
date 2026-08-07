@@ -78,6 +78,24 @@ src/
 - **EDITOR** — can manage users, assign tasks to others, and manage any project
 - **USER** — manages their own tasks and any projects they own
 
+## Task assignment
+
+A task can be assigned to more than one person at once. Each assignee tracks
+their own completion independently (`TaskAssignee` table: `completed`,
+`completedAt` per person), and every task exposes a computed
+`completionRate` — the fraction of assignees who've marked their part done.
+Every task also records who assigned it (`assignedById`), shown in the UI as
+"Assigned by: X". Only ADMIN/EDITOR can assign a task to someone other than
+themselves, or to multiple people; a regular USER creating a task is
+automatically its sole assignee.
+
+Relevant endpoints:
+- `POST /api/tasks` — accepts an optional `assigneeIds: string[]` (ADMIN/EDITOR only)
+- `POST /api/tasks/:id/assignees` — add one or more people to an existing task
+- `DELETE /api/tasks/:id/assignees/:userId` — remove someone
+- `PATCH /api/tasks/:id/assignees/:userId/completion` — mark your own (or, for
+  ADMIN/EDITOR/the task owner, someone else's) portion complete
+
 ## Security notes
 
 - Passwords are hashed with bcrypt; never stored or logged in plain text

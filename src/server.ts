@@ -35,6 +35,9 @@ import {
   updateTask,
   deleteTask,
   clearDoneTasks,
+  addAssignees,
+  removeAssignee,
+  setAssigneeCompletion,
   type TaskStatus,
   type Priority,
 } from "./lib/tasks-store";
@@ -424,9 +427,17 @@ async function handleTasks(request: Request, url: URL): Promise<Response> {
       const priority: Priority = body.priority === "low" || body.priority === "high" ? body.priority : "med";
       const status: TaskStatus | undefined =
         body.status === "todo" || body.status === "in_progress" || body.status === "done" ? body.status : undefined;
-      // Allow ADMIN or EDITOR to create tasks for other users by specifying `userId` in the body
-      const targetUserId = (auth.role === "ADMIN" || auth.role === "EDITOR") && typeof body.userId === "string" ? body.userId : auth.id;
-      const task = await createTask(targetUserId, {
+      // Only ADMIN/EDITOR can assign a task to people other than themselves,
+      // and can assign to more than one person at once.
+      let assigneeIds: string[] | undefined;
+      if (auth.role === "ADMIN" || auth.role === "EDITOR") {
+        if (Array.isArray(body.assigneeIds)) {
+          assigneeIds = body.assigneeIds.filter((v: unknown) => typeof v === "string");
+        } else if (typeof body.userId === "string") {
+          assigneeIds = [body.userId];
+        }
+      }
+      const task = await createTask(auth.id, {
         title,
         status,
         priority,
@@ -434,6 +445,7 @@ async function handleTasks(request: Request, url: URL): Promise<Response> {
         category: typeof body.category === "string" ? body.category : undefined,
         description: typeof body.description === "string" ? body.description : undefined,
         projectId: typeof body.projectId === "string" ? body.projectId : null,
+        assigneeIds,
       });
       return jsonResponse({ task }, { status: 201 });
     } catch {
@@ -472,10 +484,8 @@ async function handleTaskById(request: Request, url: URL, id: string): Promise<R
       if (body.dueDate === null || typeof body.dueDate === "number") patch.dueDate = body.dueDate;
       if (body.category === null || typeof body.category === "string") patch.category = body.category;
       if (body.description === null || typeof body.description === "string") patch.description = body.description;
-      if (body.userId === null || typeof body.userId === "string") patch.userId = body.userId;
       if (body.projectId === null || typeof body.projectId === "string") patch.projectId = body.projectId;
 
-      // Pass requester role so updateTask can allow ADMIN/EDITOR to update others or reassign
       const task = await updateTask(auth.id, id, patch, auth.role);
       if (!task) return jsonResponse({ error: "Task not found." }, { status: 404 });
       return jsonResponse({ task });
@@ -491,6 +501,66 @@ async function handleTaskById(request: Request, url: URL, id: string): Promise<R
   }
 
   return jsonResponse({ error: "Not found." }, { status: 404 });
+}
+
+async function handleTaskAssignees(request: Request, taskId: string): Promise<Response> {
+  const auth = await requireUser(request);
+  if (!auth) {
+    return jsonResponse({ error: "Not authenticated." }, { status: 401 });
+  }
+
+  if (request.method === "POST") {
+    try {
+      const body = await request.json();
+      const userIds = Array.isArray(body.userIds)
+        ? body.userIds.filter((v: unknown) => typeof v === "string")
+        : typeof body.userId === "string"
+          ? [body.userId]
+          : [];
+      if (userIds.length === 0) {
+        return jsonResponse({ error: "At least one userId is required." }, { status: 400 });
+      }
+      const task = await addAssignees(taskId, userIds, auth.id, auth.role);
+      if (!task) return jsonResponse({ error: "Task not found or you don't have permission to assign it." }, { status: 404 });
+      return jsonResponse({ task });
+    } catch {
+      return jsonResponse({ error: "Unable to add assignees." }, { status: 500 });
+    }
+  }
+
+  return jsonResponse({ error: "Not found." }, { status: 404 });
+}
+
+async function handleRemoveTaskAssignee(request: Request, taskId: string, userId: string): Promise<Response> {
+  const auth = await requireUser(request);
+  if (!auth) {
+    return jsonResponse({ error: "Not authenticated." }, { status: 401 });
+  }
+  if (request.method !== "DELETE") {
+    return jsonResponse({ error: "Not found." }, { status: 404 });
+  }
+  const task = await removeAssignee(taskId, userId, auth.id, auth.role);
+  if (!task) return jsonResponse({ error: "Task not found or you don't have permission to edit it." }, { status: 404 });
+  return jsonResponse({ task });
+}
+
+async function handleTaskAssigneeCompletion(request: Request, taskId: string, userId: string): Promise<Response> {
+  const auth = await requireUser(request);
+  if (!auth) {
+    return jsonResponse({ error: "Not authenticated." }, { status: 401 });
+  }
+  if (request.method !== "PATCH" && request.method !== "POST") {
+    return jsonResponse({ error: "Not found." }, { status: 404 });
+  }
+  try {
+    const body = await request.json();
+    const completed = Boolean(body.completed);
+    const task = await setAssigneeCompletion(taskId, userId, completed, auth.id, auth.role);
+    if (!task) return jsonResponse({ error: "Not found or you don't have permission to update this." }, { status: 404 });
+    return jsonResponse({ task });
+  } catch {
+    return jsonResponse({ error: "Unable to update completion." }, { status: 500 });
+  }
 }
 
 async function handleProjects(request: Request): Promise<Response> {
@@ -604,9 +674,24 @@ async function handleApiRequest(request: Request, url: URL): Promise<Response> {
   if (url.pathname === "/api/tasks/clear-done" && request.method === "POST") {
     return handleClearDoneTasks(request);
   }
-  if (url.pathname.startsWith("/api/tasks/") && ["PATCH", "POST", "DELETE"].includes(request.method)) {
-    const id = url.pathname.slice("/api/tasks/".length);
-    if (id) return handleTaskById(request, url, id);
+  if (url.pathname.startsWith("/api/tasks/")) {
+    const rest = url.pathname.slice("/api/tasks/".length).split("/").filter(Boolean);
+    // /api/tasks/:id/assignees/:userId/completion
+    if (rest.length === 4 && rest[1] === "assignees" && rest[3] === "completion") {
+      return handleTaskAssigneeCompletion(request, rest[0], rest[2]);
+    }
+    // /api/tasks/:id/assignees/:userId
+    if (rest.length === 3 && rest[1] === "assignees") {
+      return handleRemoveTaskAssignee(request, rest[0], rest[2]);
+    }
+    // /api/tasks/:id/assignees
+    if (rest.length === 2 && rest[1] === "assignees") {
+      return handleTaskAssignees(request, rest[0]);
+    }
+    // /api/tasks/:id
+    if (rest.length === 1 && ["PATCH", "POST", "DELETE"].includes(request.method)) {
+      return handleTaskById(request, url, rest[0]);
+    }
   }
 
   return jsonResponse({ error: "Not found." }, { status: 404 });

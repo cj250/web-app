@@ -23,6 +23,7 @@ import {
   CATEGORIES,
   isOverdue,
   formatDueDate,
+  completionPercent,
   type Priority,
   type Task,
   type TaskStatus,
@@ -60,13 +61,13 @@ function Index() {
   const navigate = useNavigate();
   const { user, ready } = useRequireAuth();
   const [allUsers, setAllUsers] = useState<{ id: string; name: string; email: string }[]>([]);
-  const { tasks, addTask, updateTask, removeTask, cycleStatus, clearDone } = useTasks();
+  const { tasks, addTask, updateTask, removeTask, cycleStatus, clearDone, toggleAssigneeCompletion } = useTasks();
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<Priority>("med");
   const [category, setCategory] = useState<string>("");
   const [dueDate, setDueDate] = useState("");
   const [description, setDescription] = useState("");
-  const [assignee, setAssignee] = useState<string | undefined>(undefined);
+  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [projectId, setProjectId] = useState<string>("");
   const { projects } = useProjects();
   const [showDetails, setShowDetails] = useState(false);
@@ -159,7 +160,7 @@ function Index() {
       category: category || undefined,
       dueDate: dueDate ? new Date(dueDate).getTime() : undefined,
       description: description.trim() || undefined,
-      userId: assignee || undefined,
+      assigneeIds: assigneeIds.length > 0 ? assigneeIds : undefined,
       projectId: projectId || undefined,
     });
     setTitle("");
@@ -167,7 +168,7 @@ function Index() {
     setCategory("");
     setDueDate("");
     setDescription("");
-    setAssignee(undefined);
+    setAssigneeIds([]);
     setProjectId("");
     setShowDetails(false);
   };
@@ -314,6 +315,38 @@ function Index() {
                   className="resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-accent-warm"
                 />
               </div>
+              {(user.role === "ADMIN" || user.role === "EDITOR") && allUsers.length > 0 ? (
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs text-muted-foreground">
+                    Assign to (leave empty to assign to yourself; pick several to share the task)
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {allUsers.map((u) => {
+                      const checked = assigneeIds.includes(u.id);
+                      return (
+                        <label
+                          key={u.id}
+                          className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${
+                            checked ? "border-accent-warm bg-accent-warm/10 text-foreground" : "border-border text-muted-foreground"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) =>
+                              setAssigneeIds((prev) =>
+                                e.target.checked ? [...prev, u.id] : prev.filter((id) => id !== u.id),
+                              )
+                            }
+                            className="sr-only"
+                          />
+                          {u.name}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
             </div>
           )}
 
@@ -429,9 +462,11 @@ function Index() {
               <TaskRow
                 key={task.id}
                 task={task}
+                currentUserId={user.id}
                 onCycle={() => cycleStatus(task.id)}
                 onEdit={() => setEditingId(task.id)}
                 onDelete={() => removeTask(task.id)}
+                onToggleAssignee={(userId, completed) => toggleAssigneeCompletion(task.id, userId, completed)}
               />
             ),
           )}
@@ -443,14 +478,18 @@ function Index() {
 
 function TaskRow({
   task,
+  currentUserId,
   onCycle,
   onEdit,
   onDelete,
+  onToggleAssignee,
 }: {
   task: Task;
+  currentUserId: string;
   onCycle: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onToggleAssignee: (userId: string, completed: boolean) => void;
 }) {
   const overdue = isOverdue(task);
   const done = task.status === "done";
@@ -523,8 +562,37 @@ function TaskRow({
           </button>
         </div>
       </div>
-      <div className="mt-2 ml-9 flex items-center gap-2 text-xs text-muted-foreground">
-        <span>Assigned to: {task.assignee?.name ?? "Unassigned"}</span>
+      <div className="mt-2 ml-9 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+        {task.assignedBy ? <span>Assigned by: {task.assignedBy.name}</span> : null}
+        {task.assignees.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {task.assignees.map((a) => (
+              <label
+                key={a.userId}
+                className={`flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 ${
+                  a.completed ? "border-accent-warm/60 bg-accent-warm/10 text-foreground" : "border-border"
+                }`}
+                title={a.userId === currentUserId ? "Click to toggle your completion" : a.name}
+              >
+                <input
+                  type="checkbox"
+                  checked={a.completed}
+                  onChange={(e) => onToggleAssignee(a.userId, e.target.checked)}
+                  disabled={a.userId !== currentUserId}
+                  className="h-3 w-3"
+                />
+                {a.name}
+              </label>
+            ))}
+            {task.assignees.length > 1 ? (
+              <span className="rounded-full bg-muted px-2 py-0.5 font-medium text-foreground">
+                {completionPercent(task)}% complete
+              </span>
+            ) : null}
+          </div>
+        ) : (
+          <span>Unassigned</span>
+        )}
       </div>
       {(task.description || task.category || task.dueDate) && (
         <div className="mt-2 ml-9 flex flex-wrap items-center gap-2 sm:hidden">
