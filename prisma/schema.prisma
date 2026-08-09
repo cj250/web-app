@@ -23,6 +23,8 @@ model User {
   taskAssignments TaskAssignee[]
   projects  Project[]
   refreshTokens RefreshToken[]
+  projectMemberships ProjectMember[]
+  activityLogs ActivityLog[]
 }
 
 model RefreshToken {
@@ -48,8 +50,41 @@ model Project {
   ownerId     String
   owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   tasks       Task[]
+  members     ProjectMember[]
 
   @@index([ownerId])
+}
+
+// Team membership for a project. The owner is always a member too (added
+// automatically when the project is created); additional members can be
+// added/removed by the owner or an ADMIN/EDITOR.
+model ProjectMember {
+  id            String   @id @default(uuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleInProject String   @default("member") // "owner" | "member"
+  createdAt     DateTime @default(now())
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+// Audit trail of notable actions across the app, viewable by ADMIN/EDITOR.
+model ActivityLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String   // e.g. "task.created", "project.deleted", "user.role_changed"
+  entityType String?  // "Task" | "Project" | "User"
+  entityId   String?
+  metadata   String?  // optional JSON string with extra context
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([action])
 }
 
 model Task {

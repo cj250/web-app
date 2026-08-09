@@ -41,7 +41,8 @@ import {
   type TaskStatus,
   type Priority,
 } from "./lib/tasks-store";
-import { listProjects, getProject, createProject, updateProject, deleteProject } from "./lib/projects-store";
+import { listProjects, getProject, createProject, updateProject, deleteProject, addMembers, removeMember } from "./lib/projects-store";
+import { logActivity, listActivity } from "./lib/activity-log";
 import { checkRateLimit, getClientIp } from "./lib/rate-limit";
 import { isValidEmail, passwordIssue, nameIssue } from "./lib/validation";
 import { withSecurityHeaders } from "./lib/security";
@@ -126,6 +127,8 @@ async function handleAuthLogin(request: Request) {
       return jsonResponse({ error: "Invalid email or password." }, { status: 401 });
     }
 
+    void logActivity({ userId: user.id, action: "user.login", entityType: "User", entityId: user.id });
+
     const accessToken = await createAccessToken({
       id: user.id,
       email: user.email,
@@ -182,6 +185,8 @@ async function handleAuthRegister(request: Request) {
     if (!user) {
       return jsonResponse({ error: "A user with that email already exists." }, { status: 409 });
     }
+
+    void logActivity({ userId: user.id, action: "user.registered", entityType: "User", entityId: user.id });
 
     const accessToken = await createAccessToken({
       id: user.id,
@@ -392,6 +397,13 @@ async function handleAdminUsers(request: Request, url: URL) {
       if (!updated) {
         return jsonResponse({ error: "User not found." }, { status: 404 });
       }
+      void logActivity({
+        userId: auth.id,
+        action: "user.role_changed",
+        entityType: "User",
+        entityId: userId,
+        metadata: { newRole: role },
+      });
       return jsonResponse({ user: updated });
     } catch (err) {
       console.error("Unable to update role:", err);
@@ -447,6 +459,7 @@ async function handleTasks(request: Request, url: URL): Promise<Response> {
         projectId: typeof body.projectId === "string" ? body.projectId : null,
         assigneeIds,
       });
+      void logActivity({ userId: auth.id, action: "task.created", entityType: "Task", entityId: task.id, metadata: { title } });
       return jsonResponse({ task }, { status: 201 });
     } catch {
       return jsonResponse({ error: "Unable to create task." }, { status: 500 });
@@ -488,6 +501,7 @@ async function handleTaskById(request: Request, url: URL, id: string): Promise<R
 
       const task = await updateTask(auth.id, id, patch, auth.role);
       if (!task) return jsonResponse({ error: "Task not found." }, { status: 404 });
+      void logActivity({ userId: auth.id, action: "task.updated", entityType: "Task", entityId: id, metadata: patch });
       return jsonResponse({ task });
     } catch {
       return jsonResponse({ error: "Unable to update task." }, { status: 500 });
@@ -497,6 +511,7 @@ async function handleTaskById(request: Request, url: URL, id: string): Promise<R
   if (request.method === "DELETE") {
     const removed = await deleteTask(auth.id, id, auth.role);
     if (!removed) return jsonResponse({ error: "Task not found." }, { status: 404 });
+    void logActivity({ userId: auth.id, action: "task.deleted", entityType: "Task", entityId: id });
     return jsonResponse({ ok: true });
   }
 
@@ -522,6 +537,7 @@ async function handleTaskAssignees(request: Request, taskId: string): Promise<Re
       }
       const task = await addAssignees(taskId, userIds, auth.id, auth.role);
       if (!task) return jsonResponse({ error: "Task not found or you don't have permission to assign it." }, { status: 404 });
+      void logActivity({ userId: auth.id, action: "task.assignee_added", entityType: "Task", entityId: taskId, metadata: { userIds } });
       return jsonResponse({ task });
     } catch {
       return jsonResponse({ error: "Unable to add assignees." }, { status: 500 });
@@ -541,6 +557,7 @@ async function handleRemoveTaskAssignee(request: Request, taskId: string, userId
   }
   const task = await removeAssignee(taskId, userId, auth.id, auth.role);
   if (!task) return jsonResponse({ error: "Task not found or you don't have permission to edit it." }, { status: 404 });
+  void logActivity({ userId: auth.id, action: "task.assignee_removed", entityType: "Task", entityId: taskId, metadata: { userId } });
   return jsonResponse({ task });
 }
 
@@ -586,6 +603,7 @@ async function handleProjects(request: Request): Promise<Response> {
       }
       const description = typeof body.description === "string" ? body.description.trim() : undefined;
       const project = await createProject(auth.id, { name, description });
+      void logActivity({ userId: auth.id, action: "project.created", entityType: "Project", entityId: project.id, metadata: { name } });
       return jsonResponse({ project }, { status: 201 });
     } catch {
       return jsonResponse({ error: "Unable to create project." }, { status: 500 });
@@ -621,6 +639,7 @@ async function handleProjectById(request: Request, id: string): Promise<Response
 
       const project = await updateProject(id, auth.id, auth.role, patch);
       if (!project) return jsonResponse({ error: "Project not found or you don't have permission to edit it." }, { status: 404 });
+      void logActivity({ userId: auth.id, action: "project.updated", entityType: "Project", entityId: id, metadata: patch });
       return jsonResponse({ project });
     } catch {
       return jsonResponse({ error: "Unable to update project." }, { status: 500 });
@@ -630,10 +649,76 @@ async function handleProjectById(request: Request, id: string): Promise<Response
   if (request.method === "DELETE") {
     const removed = await deleteProject(id, auth.id, auth.role);
     if (!removed) return jsonResponse({ error: "Project not found or you don't have permission to delete it." }, { status: 404 });
+    void logActivity({ userId: auth.id, action: "project.deleted", entityType: "Project", entityId: id });
     return jsonResponse({ ok: true });
   }
 
   return jsonResponse({ error: "Not found." }, { status: 404 });
+}
+
+async function handleProjectMembers(request: Request, projectId: string): Promise<Response> {
+  const auth = await requireUser(request);
+  if (!auth) {
+    return jsonResponse({ error: "Not authenticated." }, { status: 401 });
+  }
+
+  if (request.method === "POST") {
+    try {
+      const body = await request.json();
+      const userIds = Array.isArray(body.userIds)
+        ? body.userIds.filter((v: unknown) => typeof v === "string")
+        : typeof body.userId === "string"
+          ? [body.userId]
+          : [];
+      if (userIds.length === 0) {
+        return jsonResponse({ error: "At least one userId is required." }, { status: 400 });
+      }
+      const project = await addMembers(projectId, userIds, auth.id, auth.role);
+      if (!project) return jsonResponse({ error: "Project not found or you don't have permission to add members." }, { status: 404 });
+      void logActivity({
+        userId: auth.id,
+        action: "project.member_added",
+        entityType: "Project",
+        entityId: projectId,
+        metadata: { userIds },
+      });
+      return jsonResponse({ project });
+    } catch {
+      return jsonResponse({ error: "Unable to add members." }, { status: 500 });
+    }
+  }
+
+  return jsonResponse({ error: "Not found." }, { status: 404 });
+}
+
+async function handleRemoveProjectMember(request: Request, projectId: string, userId: string): Promise<Response> {
+  const auth = await requireUser(request);
+  if (!auth) {
+    return jsonResponse({ error: "Not authenticated." }, { status: 401 });
+  }
+  if (request.method !== "DELETE") {
+    return jsonResponse({ error: "Not found." }, { status: 404 });
+  }
+  const project = await removeMember(projectId, userId, auth.id, auth.role);
+  if (!project) return jsonResponse({ error: "Project not found, member not found, or you don't have permission." }, { status: 404 });
+  void logActivity({ userId: auth.id, action: "project.member_removed", entityType: "Project", entityId: projectId, metadata: { userId } });
+  return jsonResponse({ project });
+}
+
+async function handleActivity(request: Request, url: URL): Promise<Response> {
+  const auth = await requireUser(request);
+  if (!auth) {
+    return jsonResponse({ error: "Not authenticated." }, { status: 401 });
+  }
+  if (auth.role !== "ADMIN" && auth.role !== "EDITOR") {
+    return jsonResponse({ error: "Access denied." }, { status: 403 });
+  }
+  const limitParam = url.searchParams.get("limit");
+  const limit = limitParam ? Math.min(Math.max(parseInt(limitParam, 10) || 100, 1), 500) : 100;
+  const action = url.searchParams.get("action") ?? undefined;
+  const userId = url.searchParams.get("userId") ?? undefined;
+  const entries = await listActivity({ limit, action, userId });
+  return jsonResponse({ entries });
 }
 
 async function handleApiRequest(request: Request, url: URL): Promise<Response> {
@@ -664,9 +749,23 @@ async function handleApiRequest(request: Request, url: URL): Promise<Response> {
   if (url.pathname === "/api/projects" && (request.method === "GET" || request.method === "POST")) {
     return handleProjects(request);
   }
-  if (url.pathname.startsWith("/api/projects/") && ["GET", "PATCH", "POST", "DELETE"].includes(request.method)) {
-    const id = url.pathname.slice("/api/projects/".length);
-    if (id) return handleProjectById(request, id);
+  if (url.pathname === "/api/activity" && request.method === "GET") {
+    return handleActivity(request, url);
+  }
+  if (url.pathname.startsWith("/api/projects/")) {
+    const rest = url.pathname.slice("/api/projects/".length).split("/").filter(Boolean);
+    // /api/projects/:id/members/:userId
+    if (rest.length === 3 && rest[1] === "members") {
+      return handleRemoveProjectMember(request, rest[0], rest[2]);
+    }
+    // /api/projects/:id/members
+    if (rest.length === 2 && rest[1] === "members") {
+      return handleProjectMembers(request, rest[0]);
+    }
+    // /api/projects/:id
+    if (rest.length === 1 && ["GET", "PATCH", "POST", "DELETE"].includes(request.method)) {
+      return handleProjectById(request, rest[0]);
+    }
   }
   if (url.pathname === "/api/tasks" && (request.method === "GET" || request.method === "POST")) {
     return handleTasks(request, url);

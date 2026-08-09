@@ -1,5 +1,5 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
-import { ListChecks, LayoutDashboard, Columns3, Users, FolderKanban } from "lucide-react";
+import { ListChecks, LayoutDashboard, Columns3, Users, FolderKanban, History } from "lucide-react";
 
 import {
   Sidebar,
@@ -32,6 +32,7 @@ export function AppSidebar() {
   const visibleItems = [...items];
   if (user?.role === "ADMIN" || user?.role === "EDITOR") {
     visibleItems.push({ title: "Admin", url: "/admin", icon: Users });
+    visibleItems.push({ title: "Activity Log", url: "/activity", icon: History });
   }
 
   const navigate = useNavigate();

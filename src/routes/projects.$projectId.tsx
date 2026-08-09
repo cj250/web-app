@@ -17,7 +17,7 @@ export const Route = createFileRoute("/projects/$projectId")({
 function ProjectDetail() {
   const { projectId } = Route.useParams();
   const { user, ready } = useRequireAuth();
-  const { updateProject } = useProjects();
+  const { updateProject, addMembers, removeMember } = useProjects();
   const [project, setProject] = useState<Project | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const { tasks, hydrated, addTask, cycleStatus, removeTask, toggleAssigneeCompletion } = useTasks({ projectId });
@@ -26,6 +26,7 @@ function ProjectDetail() {
   const [formError, setFormError] = useState<string | null>(null);
   const [allUsers, setAllUsers] = useState<{ id: string; name: string; email: string }[]>([]);
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
+  const [memberPickId, setMemberPickId] = useState("");
 
   useEffect(() => {
     if (!ready) return;
@@ -73,6 +74,18 @@ function ProjectDetail() {
     setAssigneeIds([]);
   };
 
+  const handleAddMember = async () => {
+    if (!memberPickId) return;
+    const updated = await addMembers(projectId, [memberPickId]).catch(() => null);
+    if (updated) setProject(updated);
+    setMemberPickId("");
+  };
+
+  const handleRemoveMember = async (userId: string) => {
+    const updated = await removeMember(projectId, userId).catch(() => null);
+    if (updated) setProject(updated);
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-3xl px-6 py-16 sm:py-20">
@@ -113,6 +126,58 @@ function ProjectDetail() {
                 </button>
               ) : null}
             </header>
+
+            <section className="mb-8 rounded-xl border border-border bg-surface-elevated p-5 shadow-sm">
+              <h2 className="mb-3 text-sm font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                Team ({project.members?.length ?? project.memberCount ?? 0})
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {(project.members ?? []).map((m) => (
+                  <span
+                    key={m.userId}
+                    className="flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground"
+                  >
+                    {m.name}
+                    {m.roleInProject === "owner" ? (
+                      <span className="text-muted-foreground">(owner)</span>
+                    ) : canManage ? (
+                      <button
+                        onClick={() => handleRemoveMember(m.userId)}
+                        className="ml-1 text-muted-foreground hover:text-destructive"
+                        aria-label={`Remove ${m.name}`}
+                      >
+                        ×
+                      </button>
+                    ) : null}
+                  </span>
+                ))}
+              </div>
+              {canManage && allUsers.length > 0 ? (
+                <div className="mt-3 flex gap-2">
+                  <select
+                    value={memberPickId}
+                    onChange={(e) => setMemberPickId(e.target.value)}
+                    className="rounded-lg border border-border bg-background px-3 py-2 text-xs outline-none"
+                  >
+                    <option value="">Add a member…</option>
+                    {allUsers
+                      .filter((u) => !(project.members ?? []).some((m) => m.userId === u.id))
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name}
+                        </option>
+                      ))}
+                  </select>
+                  <button
+                    onClick={handleAddMember}
+                    disabled={!memberPickId}
+                    className="rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+                  >
+                    Add
+                  </button>
+                </div>
+              ) : null}
+            </section>
 
             <form onSubmit={handleAddTask} className="mb-8 rounded-xl border border-border bg-surface-elevated p-5 shadow-sm">
               {formError ? <div className="mb-3 text-sm text-destructive">{formError}</div> : null}

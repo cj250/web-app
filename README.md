@@ -96,6 +96,26 @@ Relevant endpoints:
 - `PATCH /api/tasks/:id/assignees/:userId/completion` — mark your own (or, for
   ADMIN/EDITOR/the task owner, someone else's) portion complete
 
+## Project teams
+
+Each project has a `ProjectMember` list (the project's owner is added
+automatically when it's created). The owner, or an ADMIN/EDITOR, can add or
+remove members from the project detail page. Note this currently controls
+*team membership/visibility on the project page*, not who can see the
+project in the first place — every authenticated user can still see every
+project in the `/projects` list (see Known limitations below).
+
+Endpoints: `POST /api/projects/:id/members`, `DELETE /api/projects/:id/members/:userId`.
+
+## Activity log
+
+An audit trail of notable actions — logins, registrations, role changes,
+task and project create/update/delete, assignee and member changes — is
+recorded in the `ActivityLog` table and viewable by ADMIN/EDITOR at
+`/activity`, with a filter by action type. Logging is fire-and-forget
+(`src/lib/activity-log.ts`): a logging failure never breaks the request
+that triggered it.
+
 ## Security notes
 
 - Passwords are hashed with bcrypt; never stored or logged in plain text
@@ -114,9 +134,11 @@ Relevant endpoints:
   have this limitation — they're stored in the database (see below) — but
   a multi-instance deployment would still need a shared rate-limit store
   (e.g. Redis).
-- There is no per-project membership model yet — every authenticated user
-  can see every project; only the owner (or an ADMIN/EDITOR) can edit or
-  delete one.
+- Project *visibility* is still all-or-nothing across every authenticated
+  user — `ProjectMember` tracks team membership shown on the project page,
+  but doesn't yet restrict who can view or list a project in the first
+  place. Restricting the `/api/projects` list to members-only would be the
+  natural next step.
 
 ## Refresh token storage
 

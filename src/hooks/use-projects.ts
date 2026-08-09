@@ -4,6 +4,13 @@ import { useAuth } from "./use-auth";
 
 export type ProjectStatus = "active" | "archived";
 
+export type ProjectMember = {
+  userId: string;
+  name: string;
+  email: string;
+  roleInProject: string;
+};
+
 export type Project = {
   id: string;
   name: string;
@@ -13,6 +20,8 @@ export type Project = {
   createdAt: number;
   updatedAt: number;
   taskCount?: number;
+  memberCount?: number;
+  members?: ProjectMember[];
 };
 
 export function useProjects() {
@@ -81,5 +90,30 @@ export function useProjects() {
     setProjects((prev) => prev.filter((p) => p.id !== id));
   }, []);
 
-  return { projects, loading, refresh, createProject, updateProject, deleteProject };
+  const addMembers = useCallback(async (id: string, userIds: string[]) => {
+    const res = await authFetch(`/api/projects/${id}/members`, {
+      method: "POST",
+      body: JSON.stringify({ userIds }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error ?? "Unable to add members.");
+    }
+    const data = await res.json();
+    setProjects((prev) => prev.map((p) => (p.id === id ? data.project : p)));
+    return data.project as Project;
+  }, []);
+
+  const removeMember = useCallback(async (id: string, userId: string) => {
+    const res = await authFetch(`/api/projects/${id}/members/${userId}`, { method: "DELETE" });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error ?? "Unable to remove member.");
+    }
+    const data = await res.json();
+    setProjects((prev) => prev.map((p) => (p.id === id ? data.project : p)));
+    return data.project as Project;
+  }, []);
+
+  return { projects, loading, refresh, createProject, updateProject, deleteProject, addMembers, removeMember };
 }
