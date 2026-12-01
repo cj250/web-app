@@ -18,18 +18,21 @@ describe("refreshSession de-duplication", () => {
 
   it("only sends one network request when called concurrently", async () => {
     let fetchCallCount = 0;
-    (globalThis as any).fetch = vi.fn(async () => {
-      fetchCallCount += 1;
-      // Simulate a slow server so both calls are genuinely in flight together.
-      await new Promise((r) => setTimeout(r, 20));
-      return {
-        ok: true,
-        json: async () => ({
-          user: { id: "u1", email: "a@b.com", name: "A", role: "USER" },
-          accessToken: "token-123",
-        }),
-      };
-    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        fetchCallCount += 1;
+        // Simulate a slow server so both calls are genuinely in flight together.
+        await new Promise((r) => setTimeout(r, 20));
+        return {
+          ok: true,
+          json: async () => ({
+            user: { id: "u1", email: "a@b.com", name: "A", role: "USER" },
+            accessToken: "token-123",
+          }),
+        };
+      }),
+    );
 
     const { refreshSession } = await import("../auth");
 

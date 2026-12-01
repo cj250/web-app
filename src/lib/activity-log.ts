@@ -14,7 +14,10 @@ export type ActivityAction =
   | "project.updated"
   | "project.deleted"
   | "project.member_added"
-  | "project.member_removed";
+  | "project.member_removed"
+  | "transformer.created"
+  | "transformer.updated"
+  | "transformer.deleted";
 
 export type ActivityLogDto = {
   id: string;

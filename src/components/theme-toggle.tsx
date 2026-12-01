@@ -16,8 +16,14 @@ export function ThemeToggle() {
       tooltip={theme === "dark" ? "Light mode" : "Dark mode"}
       className="w-full"
     >
-      {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-      {!collapsed && <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>}
+      {theme === "dark" ? (
+        <Sun className="h-4 w-4" />
+      ) : (
+        <Moon className="h-4 w-4" />
+      )}
+      {!collapsed && (
+        <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+      )}
     </SidebarMenuButton>
   );
 }

@@ -53,8 +53,6 @@ function Dashboard() {
   const { user, ready } = useRequireAuth();
   const { tasks, hydrated } = useTasks();
 
-  if (!ready || !user) return null;
-
   const stats = useMemo(() => {
     const done = tasks.filter((t) => t.status === "done").length;
     const inProgress = tasks.filter((t) => t.status === "in_progress").length;
@@ -107,6 +105,8 @@ function Dashboard() {
       topCategories,
     };
   }, [tasks]);
+
+  if (!ready || !user) return null;
 
   return (
     <div className="min-h-screen bg-background">

@@ -16,14 +16,15 @@ const { PrismaClient } = require("../generated/prisma/index.js") as {
 };
 
 declare global {
-  // eslint-disable-next-line no-var
   var __prisma: PrismaClientType | undefined;
 }
 
 function createClient(): PrismaClientType {
   const url = process.env.DATABASE_URL;
   if (!url) {
-    throw new Error("DATABASE_URL is not set. Add it to your .env file (see .env.example).");
+    throw new Error(
+      "DATABASE_URL is not set. Add it to your .env file (see .env.example).",
+    );
   }
   const adapter = new PrismaLibSql({ url });
   return new PrismaClient({ adapter });

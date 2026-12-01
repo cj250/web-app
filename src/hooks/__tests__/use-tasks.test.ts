@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { validateTitle, isOverdue, completionPercent, MAX_TITLE, type Task } from "../use-tasks";
+import {
+  validateTitle,
+  isOverdue,
+  completionPercent,
+  MAX_TITLE,
+  type Task,
+} from "../use-tasks";
 
 function makeTask(overrides: Partial<Task> = {}): Task {
   return {
@@ -43,25 +49,33 @@ describe("isOverdue", () => {
   const tomorrow = Date.now() + 1000 * 60 * 60 * 24;
 
   it("is true for a past due date on an incomplete task", () => {
-    expect(isOverdue({ status: "todo", dueDate: yesterday } as any)).toBe(true);
+    expect(isOverdue(makeTask({ status: "todo", dueDate: yesterday }))).toBe(
+      true,
+    );
   });
 
   it("is false for a future due date", () => {
-    expect(isOverdue({ status: "todo", dueDate: tomorrow } as any)).toBe(false);
+    expect(isOverdue(makeTask({ status: "todo", dueDate: tomorrow }))).toBe(
+      false,
+    );
   });
 
   it("is false once the task is done, even if the due date has passed", () => {
-    expect(isOverdue({ status: "done", dueDate: yesterday } as any)).toBe(false);
+    expect(isOverdue(makeTask({ status: "done", dueDate: yesterday }))).toBe(
+      false,
+    );
   });
 
   it("is false when there's no due date", () => {
-    expect(isOverdue({ status: "todo" } as any)).toBe(false);
+    expect(isOverdue(makeTask({ status: "todo" }))).toBe(false);
   });
 });
 
 describe("completionPercent", () => {
   it("is 0 for a task with no assignees", () => {
-    expect(completionPercent(makeTask({ assignees: [], completionRate: 0 }))).toBe(0);
+    expect(
+      completionPercent(makeTask({ assignees: [], completionRate: 0 })),
+    ).toBe(0);
   });
 
   it("reflects a partial completion rate", () => {

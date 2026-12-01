@@ -8,7 +8,10 @@ export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
       { title: "Login — Task Management" },
-      { name: "description", content: "Sign in to your task management workspace." },
+      {
+        name: "description",
+        content: "Sign in to your task management workspace.",
+      },
     ],
   }),
   component: Login,
@@ -33,12 +36,6 @@ function Login() {
     }
   }, [navigate, ready, user]);
 
-  const fillAdminDemo = () => {
-    setEmail("admin@tasks.app");
-    setPassword("admin123");
-    setError(null);
-  };
-
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
@@ -61,11 +58,15 @@ function Login() {
         <div className="rounded-3xl border border-border bg-surface-elevated p-8 shadow-sm">
           <div className="mb-6">
             <h1 className="text-3xl font-semibold text-foreground">Sign in</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Enter your credentials to continue.</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Enter your credentials to continue.
+            </p>
           </div>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Email</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">
+                Email
+              </label>
               <input
                 type="email"
                 value={email}
@@ -75,7 +76,9 @@ function Login() {
               />
             </div>
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Password</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">
+                Password
+              </label>
               <input
                 type="password"
                 value={password}
@@ -92,24 +95,14 @@ function Login() {
             >
               {submitting ? "Signing in…" : "Sign in"}
             </button>
-            <div className="grid gap-3 pt-4 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={fillAdminDemo}
-                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-medium text-foreground transition hover:bg-muted"
-              >
-                Use admin account
-              </button>
+            <div className="pt-4">
               <a
                 href="/register"
-                className="inline-flex items-center justify-center rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground transition hover:bg-muted"
+                className="inline-flex w-full items-center justify-center rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground transition hover:bg-muted"
               >
                 Register as user
               </a>
             </div>
-            <p className="text-center text-sm text-muted-foreground">
-              Admin credentials: admin@tasks.app / admin123
-            </p>
           </form>
         </div>
       </div>

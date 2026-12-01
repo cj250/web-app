@@ -3,7 +3,12 @@ import { useEffect, useState } from "react";
 
 import { useRequireAuth } from "@/lib/route-guards";
 import { useProjects } from "@/hooks/use-projects";
-import { useTasks, validateTitle, completionPercent, type Priority } from "@/hooks/use-tasks";
+import {
+  useTasks,
+  validateTitle,
+  completionPercent,
+  type Priority,
+} from "@/hooks/use-tasks";
 import { authFetch } from "@/lib/auth";
 import type { Project } from "@/hooks/use-projects";
 
@@ -20,11 +25,20 @@ function ProjectDetail() {
   const { updateProject, addMembers, removeMember } = useProjects();
   const [project, setProject] = useState<Project | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const { tasks, hydrated, addTask, cycleStatus, removeTask, toggleAssigneeCompletion } = useTasks({ projectId });
+  const {
+    tasks,
+    hydrated,
+    addTask,
+    cycleStatus,
+    removeTask,
+    toggleAssigneeCompletion,
+  } = useTasks({ projectId });
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<Priority>("med");
   const [formError, setFormError] = useState<string | null>(null);
-  const [allUsers, setAllUsers] = useState<{ id: string; name: string; email: string }[]>([]);
+  const [allUsers, setAllUsers] = useState<
+    { id: string; name: string; email: string }[]
+  >([]);
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [memberPickId, setMemberPickId] = useState("");
 
@@ -36,7 +50,11 @@ function ProjectDetail() {
         const data = await res.json();
         setProject(data.project);
       })
-      .catch((err) => setLoadError(err instanceof Error ? err.message : "Unable to load project."));
+      .catch((err) =>
+        setLoadError(
+          err instanceof Error ? err.message : "Unable to load project.",
+        ),
+      );
   }, [ready, projectId]);
 
   useEffect(() => {
@@ -46,7 +64,15 @@ function ProjectDetail() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (Array.isArray(data?.users)) {
-          setAllUsers(data.users.map((u: any) => ({ id: u.id, name: u.name, email: u.email })));
+          setAllUsers(
+            data.users.map(
+              (u: { id: string; name: string; email: string }) => ({
+                id: u.id,
+                name: u.name,
+                email: u.email,
+              }),
+            ),
+          );
         }
       })
       .catch(() => {});
@@ -54,7 +80,11 @@ function ProjectDetail() {
 
   if (!ready || !user) return null;
 
-  const canManage = project && (project.ownerId === user.id || user.role === "ADMIN" || user.role === "EDITOR");
+  const canManage =
+    project &&
+    (project.ownerId === user.id ||
+      user.role === "ADMIN" ||
+      user.role === "EDITOR");
 
   const handleAddTask = (event: React.FormEvent) => {
     event.preventDefault();
@@ -76,7 +106,9 @@ function ProjectDetail() {
 
   const handleAddMember = async () => {
     if (!memberPickId) return;
-    const updated = await addMembers(projectId, [memberPickId]).catch(() => null);
+    const updated = await addMembers(projectId, [memberPickId]).catch(
+      () => null,
+    );
     if (updated) setProject(updated);
     setMemberPickId("");
   };
@@ -89,7 +121,10 @@ function ProjectDetail() {
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-3xl px-6 py-16 sm:py-20">
-        <Link to="/projects" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          to="/projects"
+          className="text-sm text-muted-foreground hover:text-foreground"
+        >
           &larr; All projects
         </Link>
 
@@ -103,7 +138,9 @@ function ProjectDetail() {
           <>
             <header className="mb-8 mt-4">
               <div className="flex items-center gap-3">
-                <h1 className="font-display text-4xl sm:text-5xl leading-none text-foreground">{project.name}</h1>
+                <h1 className="font-display text-4xl sm:text-5xl leading-none text-foreground">
+                  {project.name}
+                </h1>
                 {project.status === "archived" ? (
                   <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                     Archived
@@ -111,18 +148,23 @@ function ProjectDetail() {
                 ) : null}
               </div>
               {project.description ? (
-                <p className="mt-3 max-w-2xl text-muted-foreground">{project.description}</p>
+                <p className="mt-3 max-w-2xl text-muted-foreground">
+                  {project.description}
+                </p>
               ) : null}
               {canManage ? (
                 <button
                   onClick={() =>
-                    updateProject(project.id, { status: project.status === "archived" ? "active" : "archived" }).then(
-                      (p) => setProject(p),
-                    )
+                    updateProject(project.id, {
+                      status:
+                        project.status === "archived" ? "active" : "archived",
+                    }).then((p) => setProject(p))
                   }
                   className="mt-4 rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  {project.status === "archived" ? "Unarchive project" : "Archive project"}
+                  {project.status === "archived"
+                    ? "Unarchive project"
+                    : "Archive project"}
                 </button>
               ) : null}
             </header>
@@ -161,7 +203,12 @@ function ProjectDetail() {
                   >
                     <option value="">Add a member…</option>
                     {allUsers
-                      .filter((u) => !(project.members ?? []).some((m) => m.userId === u.id))
+                      .filter(
+                        (u) =>
+                          !(project.members ?? []).some(
+                            (m) => m.userId === u.id,
+                          ),
+                      )
                       .map((u) => (
                         <option key={u.id} value={u.id}>
                           {u.name}
@@ -179,8 +226,13 @@ function ProjectDetail() {
               ) : null}
             </section>
 
-            <form onSubmit={handleAddTask} className="mb-8 rounded-xl border border-border bg-surface-elevated p-5 shadow-sm">
-              {formError ? <div className="mb-3 text-sm text-destructive">{formError}</div> : null}
+            <form
+              onSubmit={handleAddTask}
+              className="mb-8 rounded-xl border border-border bg-surface-elevated p-5 shadow-sm"
+            >
+              {formError ? (
+                <div className="mb-3 text-sm text-destructive">{formError}</div>
+              ) : null}
               <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
                 <input
                   value={title}
@@ -204,10 +256,12 @@ function ProjectDetail() {
                   Add task
                 </button>
               </div>
-              {(user.role === "ADMIN" || user.role === "EDITOR") && allUsers.length > 0 ? (
+              {(user.role === "ADMIN" || user.role === "EDITOR") &&
+              allUsers.length > 0 ? (
                 <div className="mt-3 flex flex-col gap-1">
                   <label className="text-xs text-muted-foreground">
-                    Assign to (leave empty for yourself; pick several to share the task)
+                    Assign to (leave empty for yourself; pick several to share
+                    the task)
                   </label>
                   <div className="flex flex-wrap gap-2">
                     {allUsers.map((u) => {
@@ -216,7 +270,9 @@ function ProjectDetail() {
                         <label
                           key={u.id}
                           className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${
-                            checked ? "border-accent-warm bg-accent-warm/10 text-foreground" : "border-border text-muted-foreground"
+                            checked
+                              ? "border-accent-warm bg-accent-warm/10 text-foreground"
+                              : "border-border text-muted-foreground"
                           }`}
                         >
                           <input
@@ -224,7 +280,9 @@ function ProjectDetail() {
                             checked={checked}
                             onChange={(e) =>
                               setAssigneeIds((prev) =>
-                                e.target.checked ? [...prev, u.id] : prev.filter((id) => id !== u.id),
+                                e.target.checked
+                                  ? [...prev, u.id]
+                                  : prev.filter((id) => id !== u.id),
                               )
                             }
                             className="sr-only"
@@ -239,7 +297,9 @@ function ProjectDetail() {
             </form>
 
             {!hydrated ? (
-              <div className="text-sm text-muted-foreground">Loading tasks…</div>
+              <div className="text-sm text-muted-foreground">
+                Loading tasks…
+              </div>
             ) : tasks.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
                 No tasks in this project yet.
@@ -257,12 +317,20 @@ function ProjectDetail() {
                         className="text-left text-sm text-foreground hover:underline"
                       >
                         <span
-                          className={task.status === "done" ? "text-muted-foreground line-through" : undefined}
+                          className={
+                            task.status === "done"
+                              ? "text-muted-foreground line-through"
+                              : undefined
+                          }
                         >
                           {task.title}
                         </span>
                         <span className="ml-2 text-xs text-muted-foreground">
-                          {task.status === "in_progress" ? "In progress" : task.status === "done" ? "Done" : "To do"}
+                          {task.status === "in_progress"
+                            ? "In progress"
+                            : task.status === "done"
+                              ? "Done"
+                              : "To do"}
                         </span>
                       </button>
                       <button
@@ -273,20 +341,30 @@ function ProjectDetail() {
                       </button>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-                      {task.assignedBy ? <span>Assigned by: {task.assignedBy.name}</span> : null}
+                      {task.assignedBy ? (
+                        <span>Assigned by: {task.assignedBy.name}</span>
+                      ) : null}
                       {task.assignees.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-1.5">
                           {task.assignees.map((a) => (
                             <label
                               key={a.userId}
                               className={`flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 ${
-                                a.completed ? "border-accent-warm/60 bg-accent-warm/10 text-foreground" : "border-border"
+                                a.completed
+                                  ? "border-accent-warm/60 bg-accent-warm/10 text-foreground"
+                                  : "border-border"
                               }`}
                             >
                               <input
                                 type="checkbox"
                                 checked={a.completed}
-                                onChange={(e) => toggleAssigneeCompletion(task.id, a.userId, e.target.checked)}
+                                onChange={(e) =>
+                                  toggleAssigneeCompletion(
+                                    task.id,
+                                    a.userId,
+                                    e.target.checked,
+                                  )
+                                }
                                 disabled={a.userId !== user.id}
                                 className="h-3 w-3"
                               />
@@ -313,4 +391,3 @@ function ProjectDetail() {
     </div>
   );
 }
-

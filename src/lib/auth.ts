@@ -1,9 +1,15 @@
 import type { PublicUser, UserRole } from "./types";
-import { getAccessToken, setAccessToken, setFallbackRefreshToken, getFallbackRefreshToken, clearFallbackRefreshToken } from "./session";
+import {
+  getAccessToken,
+  setAccessToken,
+  setFallbackRefreshToken,
+  getFallbackRefreshToken,
+  clearFallbackRefreshToken,
+} from "./session";
+import type { AuthResponse } from "./session";
 
 export type AuthResult =
-  | { ok: true; user: PublicUser }
-  | { ok: false; error: string };
+  { ok: true; user: PublicUser } | { ok: false; error: string };
 
 const AUTH_REFRESH_PATH = "/api/auth/refresh";
 const AUTH_LOGIN_PATH = "/api/auth/login";
@@ -40,32 +46,38 @@ async function fetchJson<T>(url: string, init: RequestInit): Promise<T> {
 // refresh token concurrently, only one succeeds and the other is signed out
 // even though the session was actually still valid. Sharing one in-flight
 // promise across all callers means only one request is ever sent.
-let inFlightRefresh: Promise<{ user: PublicUser; accessToken: string } | null> | null = null;
+let inFlightRefresh: Promise<{
+  user: PublicUser;
+  accessToken: string;
+} | null> | null = null;
 
-export async function refreshSession(): Promise<{ user: PublicUser; accessToken: string } | null> {
+export async function refreshSession(): Promise<{
+  user: PublicUser;
+  accessToken: string;
+} | null> {
   if (typeof window === "undefined") return null;
   if (inFlightRefresh) return inFlightRefresh;
 
   inFlightRefresh = (async () => {
     try {
       // Try cookie-based refresh first
-      let data = null;
+      let data: AuthResponse;
       try {
-        data = await fetchJson<{ user: PublicUser; accessToken: string; refreshToken?: string }>(AUTH_REFRESH_PATH, {
+        data = await fetchJson<AuthResponse>(AUTH_REFRESH_PATH, {
           method: "POST",
         });
       } catch (err) {
         // If cookie-based refresh failed, try fallback token from localStorage (dev fallback)
         const fallback = getFallbackRefreshToken();
         if (!fallback) throw err;
-        data = await fetchJson<{ user: PublicUser; accessToken: string; refreshToken?: string }>(AUTH_REFRESH_PATH, {
+        data = await fetchJson<AuthResponse>(AUTH_REFRESH_PATH, {
           method: "POST",
           body: JSON.stringify({ token: fallback }),
         });
       }
 
       setAccessToken(data.accessToken);
-      if ((data as any).refreshToken) setFallbackRefreshToken((data as any).refreshToken);
+      if (data.refreshToken) setFallbackRefreshToken(data.refreshToken);
       return data;
     } catch {
       setAccessToken(null);
@@ -80,17 +92,23 @@ export async function refreshSession(): Promise<{ user: PublicUser; accessToken:
   }
 }
 
-export async function login(email: string, password: string): Promise<AuthResult> {
+export async function login(
+  email: string,
+  password: string,
+): Promise<AuthResult> {
   try {
-    const data = await fetchJson<{ user: PublicUser; accessToken: string; refreshToken?: string }>(AUTH_LOGIN_PATH, {
+    const data = await fetchJson<AuthResponse>(AUTH_LOGIN_PATH, {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
     setAccessToken(data.accessToken);
-    if ((data as any).refreshToken) setFallbackRefreshToken((data as any).refreshToken);
+    if (data.refreshToken) setFallbackRefreshToken(data.refreshToken);
     return { ok: true, user: data.user };
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : "Login failed." };
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Login failed.",
+    };
   }
 }
 
@@ -100,15 +118,18 @@ export async function register(
   password: string,
 ): Promise<AuthResult> {
   try {
-    const data = await fetchJson<{ user: PublicUser; accessToken: string; refreshToken?: string }>(AUTH_REGISTER_PATH, {
+    const data = await fetchJson<AuthResponse>(AUTH_REGISTER_PATH, {
       method: "POST",
       body: JSON.stringify({ name, email, password }),
     });
     setAccessToken(data.accessToken);
-    if ((data as any).refreshToken) setFallbackRefreshToken((data as any).refreshToken);
+    if (data.refreshToken) setFallbackRefreshToken(data.refreshToken);
     return { ok: true, user: data.user };
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : "Registration failed." };
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Registration failed.",
+    };
   }
 }
 
@@ -128,7 +149,10 @@ export async function logout(): Promise<void> {
   clearFallbackRefreshToken();
 }
 
-export async function authFetch(input: RequestInfo, init: RequestInit = {}): Promise<Response> {
+export async function authFetch(
+  input: RequestInfo,
+  init: RequestInit = {},
+): Promise<Response> {
   const token = getAccessToken();
   const headers = new Headers(init.headers ?? {});
   if (token) {
@@ -141,7 +165,12 @@ export async function authFetch(input: RequestInfo, init: RequestInit = {}): Pro
     headers,
   });
 
-  const requestUrl = typeof input === "string" ? input : input instanceof Request ? input.url : "";
+  const requestUrl =
+    typeof input === "string"
+      ? input
+      : input instanceof Request
+        ? input.url
+        : "";
   const isRefreshRequest = requestUrl.includes(AUTH_REFRESH_PATH);
 
   if (response.status === 401 && !isRefreshRequest) {

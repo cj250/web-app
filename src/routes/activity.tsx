@@ -8,7 +8,10 @@ export const Route = createFileRoute("/activity")({
   head: () => ({
     meta: [
       { title: "Activity Log — Task Management" },
-      { name: "description", content: "Audit trail of actions across the app." },
+      {
+        name: "description",
+        content: "Audit trail of actions across the app.",
+      },
     ],
   }),
   component: ActivityLog,
@@ -64,14 +67,20 @@ function ActivityLog() {
   useEffect(() => {
     if (!ready || !user) return;
     setLoading(true);
-    const qs = actionFilter ? `?action=${encodeURIComponent(actionFilter)}` : "";
+    const qs = actionFilter
+      ? `?action=${encodeURIComponent(actionFilter)}`
+      : "";
     authFetch(`/api/activity${qs}`)
       .then(async (res) => {
         if (!res.ok) throw new Error("Unable to load activity log.");
         const data = await res.json();
         setEntries(Array.isArray(data.entries) ? data.entries : []);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : "Unable to load activity log."))
+      .catch((err) =>
+        setError(
+          err instanceof Error ? err.message : "Unable to load activity log.",
+        ),
+      )
       .finally(() => setLoading(false));
   }, [ready, user, actionFilter]);
 
@@ -81,15 +90,22 @@ function ActivityLog() {
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-3xl px-6 py-16 sm:py-20">
         <header className="mb-8">
-          <p className="text-sm uppercase tracking-[0.2em] text-muted-foreground">Audit trail</p>
-          <h1 className="mt-3 font-display text-5xl sm:text-6xl leading-none text-foreground">Activity Log</h1>
+          <p className="text-sm uppercase tracking-[0.2em] text-muted-foreground">
+            Audit trail
+          </p>
+          <h1 className="mt-3 font-display text-5xl sm:text-6xl leading-none text-foreground">
+            Activity Log
+          </h1>
           <p className="mt-4 max-w-2xl text-muted-foreground">
-            Recent account, task, and project actions across the app, most recent first.
+            Recent account, task, and project actions across the app, most
+            recent first.
           </p>
         </header>
 
         <div className="mb-4 flex items-center gap-2">
-          <label className="text-xs text-muted-foreground">Filter by action:</label>
+          <label className="text-xs text-muted-foreground">
+            Filter by action:
+          </label>
           <select
             value={actionFilter}
             onChange={(e) => setActionFilter(e.target.value)}
@@ -117,15 +133,27 @@ function ActivityLog() {
         ) : (
           <ul className="divide-y divide-border rounded-xl border border-border bg-surface-elevated">
             {entries.map((entry) => (
-              <li key={entry.id} className="flex items-start justify-between gap-4 px-4 py-3 text-sm">
+              <li
+                key={entry.id}
+                className="flex items-start justify-between gap-4 px-4 py-3 text-sm"
+              >
                 <div>
-                  <span className="font-medium text-foreground">{entry.userName ?? "Unknown user"}</span>{" "}
-                  <span className="text-muted-foreground">{actionLabel(entry.action).toLowerCase()}</span>
+                  <span className="font-medium text-foreground">
+                    {entry.userName ?? "Unknown user"}
+                  </span>{" "}
+                  <span className="text-muted-foreground">
+                    {actionLabel(entry.action).toLowerCase()}
+                  </span>
                   {entry.entityType ? (
-                    <span className="text-muted-foreground"> ({entry.entityType.toLowerCase()})</span>
+                    <span className="text-muted-foreground">
+                      {" "}
+                      ({entry.entityType.toLowerCase()})
+                    </span>
                   ) : null}
                 </div>
-                <span className="shrink-0 text-xs text-muted-foreground">{formatWhen(entry.createdAt)}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {formatWhen(entry.createdAt)}
+                </span>
               </li>
             ))}
           </ul>

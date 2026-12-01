@@ -23,7 +23,11 @@ export const Route = createFileRoute("/board")({
 
 const columns: { status: TaskStatus; label: string; accent: string }[] = [
   { status: "todo", label: "To do", accent: "border-t-muted-foreground" },
-  { status: "in_progress", label: "In progress", accent: "border-t-accent-warm" },
+  {
+    status: "in_progress",
+    label: "In progress",
+    accent: "border-t-accent-warm",
+  },
   { status: "done", label: "Done", accent: "border-t-primary" },
 ];
 
@@ -39,8 +43,6 @@ function Board() {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<TaskStatus | null>(null);
 
-  if (!ready || !user) return null;
-
   const grouped = useMemo(() => {
     const map: Record<TaskStatus, Task[]> = {
       todo: [],
@@ -51,12 +53,15 @@ function Board() {
     for (const t of tasks) map[t.status].push(t);
     for (const key of Object.keys(map) as TaskStatus[]) {
       map[key].sort((a, b) => {
-        if (order[a.priority] !== order[b.priority]) return order[a.priority] - order[b.priority];
+        if (order[a.priority] !== order[b.priority])
+          return order[a.priority] - order[b.priority];
         return b.createdAt - a.createdAt;
       });
     }
     return map;
   }, [tasks]);
+
+  if (!ready || !user) return null;
 
   const moveTask = (id: string, status: TaskStatus) => {
     const task = tasks.find((t) => t.id === id);
@@ -92,7 +97,9 @@ function Board() {
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-6xl px-6 py-16 sm:py-20">
         <header className="mb-10">
-          <p className="text-sm uppercase tracking-[0.2em] text-muted-foreground">Kanban</p>
+          <p className="text-sm uppercase tracking-[0.2em] text-muted-foreground">
+            Kanban
+          </p>
           <h1 className="mt-3 font-display text-5xl sm:text-6xl leading-none text-foreground">
             Board
           </h1>
@@ -103,7 +110,8 @@ function Board() {
 
         <div className="grid gap-4 md:grid-cols-3">
           {columns.map((col) => {
-            const isDropTarget = dropTarget === col.status && draggingId !== null;
+            const isDropTarget =
+              dropTarget === col.status && draggingId !== null;
             return (
               <section
                 key={col.status}
@@ -111,11 +119,15 @@ function Board() {
                 onDragLeave={() => setDropTarget(null)}
                 onDrop={handleDrop(col.status)}
                 className={`rounded-xl border border-border bg-surface-elevated border-t-4 transition-colors ${col.accent} ${
-                  isDropTarget ? "border-accent-warm bg-accent-warm/5 ring-2 ring-accent-warm/30" : ""
+                  isDropTarget
+                    ? "border-accent-warm bg-accent-warm/5 ring-2 ring-accent-warm/30"
+                    : ""
                 }`}
               >
                 <div className="flex items-center justify-between border-b border-border px-4 py-3">
-                  <h2 className="font-display text-lg text-foreground">{col.label}</h2>
+                  <h2 className="font-display text-lg text-foreground">
+                    {col.label}
+                  </h2>
                   <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                     {grouped[col.status].length}
                   </span>
@@ -182,15 +194,21 @@ function BoardCard({
           <div className="flex items-start justify-between gap-2">
             <p
               className={`text-sm font-medium ${
-                task.status === "done" ? "text-muted-foreground line-through" : "text-foreground"
+                task.status === "done"
+                  ? "text-muted-foreground line-through"
+                  : "text-foreground"
               }`}
             >
               {task.title}
             </p>
-            <Flag className={`h-3.5 w-3.5 shrink-0 ${priorityStyles[task.priority]}`} />
+            <Flag
+              className={`h-3.5 w-3.5 shrink-0 ${priorityStyles[task.priority]}`}
+            />
           </div>
           {task.description && (
-            <p className="mt-1.5 text-xs text-muted-foreground line-clamp-2">{task.description}</p>
+            <p className="mt-1.5 text-xs text-muted-foreground line-clamp-2">
+              {task.description}
+            </p>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {task.category && (
@@ -202,7 +220,9 @@ function BoardCard({
             {task.dueDate && (
               <span
                 className={`flex items-center gap-1 text-[10px] ${
-                  overdue ? "font-medium text-destructive" : "text-muted-foreground"
+                  overdue
+                    ? "font-medium text-destructive"
+                    : "text-muted-foreground"
                 }`}
               >
                 <Calendar className="h-2.5 w-2.5" />

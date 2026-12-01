@@ -31,7 +31,11 @@ type DbProject = {
   createdAt: Date;
   updatedAt: Date;
   _count?: { tasks: number; members: number };
-  members?: { userId: string; roleInProject: string; user: { name: string; email: string } }[];
+  members?: {
+    userId: string;
+    roleInProject: string;
+    user: { name: string; email: string };
+  }[];
 };
 
 function toDto(project: DbProject): ProjectDto {
@@ -57,7 +61,10 @@ function toDto(project: DbProject): ProjectDto {
 const listInclude = { _count: { select: { tasks: true, members: true } } };
 const detailInclude = {
   _count: { select: { tasks: true, members: true } },
-  members: { include: { user: { select: { name: true, email: true } } }, orderBy: { createdAt: "asc" as const } },
+  members: {
+    include: { user: { select: { name: true, email: true } } },
+    orderBy: { createdAt: "asc" as const },
+  },
 };
 
 // Every authenticated user can see all projects (mirrors how the rest of
@@ -72,7 +79,10 @@ export async function listProjects(): Promise<ProjectDto[]> {
 }
 
 export async function getProject(id: string): Promise<ProjectDto | null> {
-  const project = await prisma.project.findUnique({ where: { id }, include: detailInclude });
+  const project = await prisma.project.findUnique({
+    where: { id },
+    include: detailInclude,
+  });
   return project ? toDto(project) : null;
 }
 
@@ -98,24 +108,40 @@ export function canManageProject(
   requesterId: string,
   requesterRole: string,
 ): boolean {
-  return project.ownerId === requesterId || requesterRole === "ADMIN" || requesterRole === "EDITOR";
+  return (
+    project.ownerId === requesterId ||
+    requesterRole === "ADMIN" ||
+    requesterRole === "EDITOR"
+  );
 }
 
 export async function updateProject(
   id: string,
   requesterId: string,
   requesterRole: string,
-  patch: Partial<{ name: string; description: string | null; status: ProjectStatus }>,
+  patch: Partial<{
+    name: string;
+    description: string | null;
+    status: ProjectStatus;
+  }>,
 ): Promise<ProjectDto | null> {
   const existing = await prisma.project.findUnique({ where: { id } });
   if (!existing) return null;
   if (!canManageProject(existing, requesterId, requesterRole)) return null;
 
-  const project = await prisma.project.update({ where: { id }, data: patch, include: listInclude });
+  const project = await prisma.project.update({
+    where: { id },
+    data: patch,
+    include: listInclude,
+  });
   return toDto(project);
 }
 
-export async function deleteProject(id: string, requesterId: string, requesterRole: string): Promise<boolean> {
+export async function deleteProject(
+  id: string,
+  requesterId: string,
+  requesterRole: string,
+): Promise<boolean> {
   const existing = await prisma.project.findUnique({ where: { id } });
   if (!existing) return false;
   if (!canManageProject(existing, requesterId, requesterRole)) return false;
@@ -126,13 +152,26 @@ export async function deleteProject(id: string, requesterId: string, requesterRo
 
 // --- Team membership -------------------------------------------------------
 
+// True when the user belongs to the project (owners are members too).
+export async function isProjectMember(
+  projectId: string,
+  userId: string,
+): Promise<boolean> {
+  const membership = await prisma.projectMember.findUnique({
+    where: { projectId_userId: { projectId, userId } },
+  });
+  return membership !== null;
+}
+
 export async function addMembers(
   projectId: string,
   userIds: string[],
   requesterId: string,
   requesterRole: string,
 ): Promise<ProjectDto | null> {
-  const existing = await prisma.project.findUnique({ where: { id: projectId } });
+  const existing = await prisma.project.findUnique({
+    where: { id: projectId },
+  });
   if (!existing) return null;
   if (!canManageProject(existing, requesterId, requesterRole)) return null;
 
@@ -141,7 +180,10 @@ export async function addMembers(
     skipDuplicates: true,
   });
 
-  const project = await prisma.project.findUnique({ where: { id: projectId }, include: detailInclude });
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    include: detailInclude,
+  });
   return project ? toDto(project) : null;
 }
 
@@ -151,13 +193,18 @@ export async function removeMember(
   requesterId: string,
   requesterRole: string,
 ): Promise<ProjectDto | null> {
-  const existing = await prisma.project.findUnique({ where: { id: projectId } });
+  const existing = await prisma.project.findUnique({
+    where: { id: projectId },
+  });
   if (!existing) return null;
   if (!canManageProject(existing, requesterId, requesterRole)) return null;
   if (userId === existing.ownerId) return null; // can't remove the owner
 
   await prisma.projectMember.deleteMany({ where: { projectId, userId } });
 
-  const project = await prisma.project.findUnique({ where: { id: projectId }, include: detailInclude });
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    include: detailInclude,
+  });
   return project ? toDto(project) : null;
 }
