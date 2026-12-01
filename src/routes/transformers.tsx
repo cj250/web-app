@@ -68,6 +68,45 @@ function Transformers() {
 
   const canManage = user.role === "ADMIN" || user.role === "EDITOR";
 
+  const updateTransformer = async (
+    id: string,
+    patch: Record<string, unknown>,
+  ) => {
+    setError("");
+    const res = await authFetch(`/api/transformers/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(data.error ?? "Unable to update transformer.");
+      return;
+    }
+    setItems((current) =>
+      current.map((item) =>
+        item.id === id ? { ...item, ...data.transformer } : item,
+      ),
+    );
+  };
+
+  const markInspected = async (item: Transformer) => {
+    await updateTransformer(item.id, { lastInspectedAt: Date.now() });
+  };
+
+  const removeTransformer = async (item: Transformer) => {
+    if (!window.confirm(`Remove ${item.name} (${item.serialNumber})?`)) return;
+    setError("");
+    const res = await authFetch(`/api/transformers/${item.id}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setError(data.error ?? "Unable to remove transformer.");
+      return;
+    }
+    setItems((current) => current.filter((t) => t.id !== item.id));
+  };
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
@@ -249,7 +288,51 @@ function Transformers() {
                     <dt className="text-xs text-muted-foreground">District</dt>
                     <dd className="mt-1 text-foreground">{item.district}</dd>
                   </div>
+                  <div className="col-span-2">
+                    <dt className="text-xs text-muted-foreground">
+                      Last inspected
+                    </dt>
+                    <dd className="mt-1 text-foreground">
+                      {item.lastInspectedAt
+                        ? new Date(item.lastInspectedAt).toLocaleDateString()
+                        : "Never"}
+                    </dd>
+                  </div>
                 </dl>
+                {canManage && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                    <label className="text-xs text-muted-foreground">
+                      Status
+                      <select
+                        value={item.status}
+                        onChange={(event) =>
+                          updateTransformer(item.id, {
+                            status: event.target.value,
+                          })
+                        }
+                        className="ml-2 rounded-lg border border-border bg-background px-2 py-1 text-sm"
+                      >
+                        <option value="active">Active</option>
+                        <option value="maintenance">Maintenance</option>
+                        <option value="offline">Offline</option>
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => markInspected(item)}
+                      className="rounded-lg border border-border px-2 py-1 text-xs font-medium text-foreground transition hover:bg-muted"
+                    >
+                      Mark inspected
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeTransformer(item)}
+                      className="rounded-lg border border-destructive/30 px-2 py-1 text-xs font-medium text-destructive transition hover:bg-destructive/10"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
               </article>
             ))}
           </div>

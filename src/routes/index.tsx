@@ -112,11 +112,13 @@ function Index() {
           const data = await res.json();
           if (Array.isArray(data.users)) {
             setAllUsers(
-              data.users.map((u: any) => ({
-                id: u.id,
-                name: u.name,
-                email: u.email,
-              })),
+              data.users.map(
+                (u: { id: string; name: string; email: string }) => ({
+                  id: u.id,
+                  name: u.name,
+                  email: u.email,
+                }),
+              ),
             );
           }
         } catch {
@@ -125,8 +127,6 @@ function Index() {
       })();
     }
   }, [navigate, ready, user]);
-
-  if (!ready || !user) return null;
 
   const usedCategories = useMemo(() => {
     const set = new Set<string>(CATEGORIES);
@@ -178,6 +178,8 @@ function Index() {
     const overdue = tasks.filter((t) => isOverdue(t)).length;
     return { total: tasks.length, done, active: tasks.length - done, overdue };
   }, [tasks]);
+
+  if (!ready || !user) return null;
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -483,7 +485,7 @@ function Index() {
               onClick={clearDone}
               className="text-xs text-muted-foreground transition hover:text-foreground"
             >
-              Clear completed
+              Clear your completed tasks
             </button>
           )}
         </div>

@@ -1,3 +1,11 @@
+<!--
+HISTORICAL DOCUMENT: this plan describes work that has already been completed
+and parts of it are no longer accurate (e.g. it references localStorage-based
+sessions, which were replaced by server-side tokens + rotating refresh
+cookies). It is kept for reference only — do not treat it as a current
+description of the codebase. See README.md for the actual setup and design.
+-->
+
 # Migration Plan: In-Memory to SQLite with Prisma
 
 ## Phase 1: Setup & Installation

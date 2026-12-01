@@ -9,13 +9,25 @@ import {
 } from "react";
 
 import type { PublicUser } from "@/lib/types";
-import { login as authLogin, logout as authLogout, refreshSession, register as authRegister } from "@/lib/auth";
+import {
+  login as authLogin,
+  logout as authLogout,
+  refreshSession,
+  register as authRegister,
+} from "@/lib/auth";
 
 type AuthContextValue = {
   user: PublicUser | null;
   ready: boolean;
-  login: (email: string, password: string) => Promise<{ ok: true } | { ok: false; error: string }>;
-  register: (name: string, email: string, password: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  login: (
+    email: string,
+    password: string,
+  ) => Promise<{ ok: true } | { ok: false; error: string }>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+  ) => Promise<{ ok: true } | { ok: false; error: string }>;
   logout: () => Promise<void>;
   refresh: () => Promise<boolean>;
 };
@@ -50,12 +62,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { ok: true as const };
   }, []);
 
-  const register = useCallback(async (name: string, email: string, password: string) => {
-    const result = await authRegister(name, email, password);
-    if (!result.ok) return result;
-    setUser(result.user);
-    return { ok: true as const };
-  }, []);
+  const register = useCallback(
+    async (name: string, email: string, password: string) => {
+      const result = await authRegister(name, email, password);
+      if (!result.ok) return result;
+      setUser(result.user);
+      return { ok: true as const };
+    },
+    [],
+  );
 
   const logout = useCallback(async () => {
     await authLogout();

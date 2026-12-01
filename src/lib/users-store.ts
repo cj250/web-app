@@ -25,7 +25,10 @@ export async function findUserByEmail(email: string): Promise<DbUser | null> {
   return prisma.user.findUnique({ where: { email: email.toLowerCase() } });
 }
 
-export async function verifyUserPassword(user: DbUser, password: string): Promise<boolean> {
+export async function verifyUserPassword(
+  user: DbUser,
+  password: string,
+): Promise<boolean> {
   return bcrypt.compare(password, user.passwordHash);
 }
 
@@ -55,12 +58,23 @@ export async function findUserById(id: string): Promise<DbUser | null> {
   return prisma.user.findUnique({ where: { id } });
 }
 
+export async function findUsersByIds(ids: string[]): Promise<DbUser[]> {
+  return prisma.user.findMany({ where: { id: { in: ids } } });
+}
+
+export async function countAdmins(): Promise<number> {
+  return prisma.user.count({ where: { role: "ADMIN" } });
+}
+
 export async function getAllUsers(): Promise<PublicUser[]> {
   const users = await prisma.user.findMany({ orderBy: { createdAt: "asc" } });
   return users.map(getPublicUser);
 }
 
-export async function updateUserRole(id: string, role: UserRole): Promise<PublicUser | null> {
+export async function updateUserRole(
+  id: string,
+  role: UserRole,
+): Promise<PublicUser | null> {
   try {
     const user = await prisma.user.update({ where: { id }, data: { role } });
     return getPublicUser(user);
@@ -69,7 +83,9 @@ export async function updateUserRole(id: string, role: UserRole): Promise<Public
   }
 }
 
-export async function getPublicUserById(id: string): Promise<PublicUser | null> {
+export async function getPublicUserById(
+  id: string,
+): Promise<PublicUser | null> {
   const user = await prisma.user.findUnique({ where: { id } });
   return user ? getPublicUser(user) : null;
 }

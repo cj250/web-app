@@ -8,7 +8,10 @@ export const Route = createFileRoute("/register")({
   head: () => ({
     meta: [
       { title: "Register — Task Management" },
-      { name: "description", content: "Create a new account to access task management." },
+      {
+        name: "description",
+        content: "Create a new account to access task management.",
+      },
     ],
   }),
   component: Register,
@@ -55,12 +58,18 @@ function Register() {
       <div className="mx-auto max-w-md px-6 py-20">
         <div className="rounded-3xl border border-border bg-surface-elevated p-8 shadow-sm">
           <div className="mb-6">
-            <h1 className="text-3xl font-semibold text-foreground">Create account</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Start your task management experience with a user account.</p>
+            <h1 className="text-3xl font-semibold text-foreground">
+              Create account
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Start your task management experience with a user account.
+            </p>
           </div>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Name</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">
+                Name
+              </label>
               <input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
@@ -69,7 +78,9 @@ function Register() {
               />
             </div>
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Email</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">
+                Email
+              </label>
               <input
                 type="email"
                 value={email}
@@ -79,7 +90,9 @@ function Register() {
               />
             </div>
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Password</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">
+                Password
+              </label>
               <input
                 type="password"
                 value={password}
@@ -97,7 +110,10 @@ function Register() {
               {submitting ? "Creating account…" : "Create account"}
             </button>
             <p className="text-center text-sm text-muted-foreground">
-              Already have an account? <a className="text-accent-warm hover:underline" href="/login">Sign in</a>
+              Already have an account?{" "}
+              <a className="text-accent-warm hover:underline" href="/login">
+                Sign in
+              </a>
             </p>
           </form>
         </div>

@@ -3,9 +3,14 @@ import { prisma } from "./prisma";
 // Expired tokens are also removed lazily on lookup (see findRefreshSession),
 // but this catches ones that are never looked up again (e.g. a user who
 // never returns) so the table doesn't grow unbounded over time.
-setInterval(() => {
-  prisma.refreshToken.deleteMany({ where: { expiresAt: { lt: new Date() } } }).catch(() => {});
-}, 60 * 60 * 1000).unref?.();
+setInterval(
+  () => {
+    prisma.refreshToken
+      .deleteMany({ where: { expiresAt: { lt: new Date() } } })
+      .catch(() => {});
+  },
+  60 * 60 * 1000,
+).unref?.();
 
 type RefreshSession = {
   tokenHash: string;
@@ -38,7 +43,9 @@ export async function createRefreshSession(
   });
 }
 
-export async function findRefreshSession(token: string): Promise<RefreshSession | null> {
+export async function findRefreshSession(
+  token: string,
+): Promise<RefreshSession | null> {
   const tokenHash = await hashRefreshToken(token);
   const record = await prisma.refreshToken.findUnique({ where: { tokenHash } });
   if (!record) return null;
@@ -63,9 +70,15 @@ export async function findRefreshSession(token: string): Promise<RefreshSession 
   };
 }
 
-export async function rotateRefreshSession(oldToken: string, newToken: string, expiresAt: number): Promise<boolean> {
+export async function rotateRefreshSession(
+  oldToken: string,
+  newToken: string,
+  expiresAt: number,
+): Promise<boolean> {
   const oldHash = await hashRefreshToken(oldToken);
-  const existing = await prisma.refreshToken.findUnique({ where: { tokenHash: oldHash } });
+  const existing = await prisma.refreshToken.findUnique({
+    where: { tokenHash: oldHash },
+  });
   if (!existing) return false;
 
   const newHash = await hashRefreshToken(newToken);
@@ -91,6 +104,8 @@ export async function revokeRefreshSession(token: string): Promise<void> {
   await prisma.refreshToken.delete({ where: { tokenHash } }).catch(() => {});
 }
 
-export async function revokeRefreshSessionsForUser(userId: string): Promise<void> {
+export async function revokeRefreshSessionsForUser(
+  userId: string,
+): Promise<void> {
   await prisma.refreshToken.deleteMany({ where: { userId } });
 }

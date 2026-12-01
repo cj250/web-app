@@ -100,6 +100,14 @@ export function useTasks(opts?: { projectId?: string }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const mounted = useRef(true);
+  // Mirror of the latest tasks so cycleStatus can compute the next status
+  // without firing the API call from inside a state updater (which React
+  // may invoke twice in development, sending duplicate requests).
+  const tasksRef = useRef<Task[]>([]);
+
+  useEffect(() => {
+    tasksRef.current = tasks;
+  }, [tasks]);
 
   useEffect(() => {
     if (!ready) return;
@@ -187,21 +195,18 @@ export function useTasks(opts?: { projectId?: string }) {
 
   const cycleStatus = useCallback((id: string) => {
     const order: TaskStatus[] = ["todo", "in_progress", "done"];
-    setTasks((prev) => {
-      const next = prev.map((t) => {
-        if (t.id !== id) return t;
-        const idx = order.indexOf(t.status);
-        return { ...t, status: order[(idx + 1) % order.length] };
-      });
-      const updated = next.find((t) => t.id === id);
-      if (updated) {
-        authFetch(`/api/tasks/${id}`, {
-          method: "PATCH",
-          body: JSON.stringify({ status: updated.status }),
-        }).catch(() => {});
-      }
-      return next;
-    });
+    const current = tasksRef.current.find((t) => t.id === id);
+    if (!current) return;
+    const nextStatus =
+      order[(order.indexOf(current.status) + 1) % order.length];
+
+    setTasks((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, status: nextStatus } : t)),
+    );
+    authFetch(`/api/tasks/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: nextStatus }),
+    }).catch(() => {});
   }, []);
 
   // Toggle one person's own completion on a (possibly shared) task, without

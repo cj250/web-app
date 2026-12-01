@@ -65,7 +65,10 @@ export function useProjects() {
   );
 
   const updateProject = useCallback(
-    async (id: string, patch: Partial<Pick<Project, "name" | "description" | "status">>) => {
+    async (
+      id: string,
+      patch: Partial<Pick<Project, "name" | "description" | "status">>,
+    ) => {
       const res = await authFetch(`/api/projects/${id}`, {
         method: "PATCH",
         body: JSON.stringify(patch),
@@ -105,7 +108,9 @@ export function useProjects() {
   }, []);
 
   const removeMember = useCallback(async (id: string, userId: string) => {
-    const res = await authFetch(`/api/projects/${id}/members/${userId}`, { method: "DELETE" });
+    const res = await authFetch(`/api/projects/${id}/members/${userId}`, {
+      method: "DELETE",
+    });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       throw new Error(data.error ?? "Unable to remove member.");
@@ -115,5 +120,14 @@ export function useProjects() {
     return data.project as Project;
   }, []);
 
-  return { projects, loading, refresh, createProject, updateProject, deleteProject, addMembers, removeMember };
+  return {
+    projects,
+    loading,
+    refresh,
+    createProject,
+    updateProject,
+    deleteProject,
+    addMembers,
+    removeMember,
+  };
 }
