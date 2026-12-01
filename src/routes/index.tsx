@@ -34,10 +34,18 @@ import { useRequireAuth } from "@/lib/route-guards";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Tasks — Task Management" },
-      { name: "description", content: "Organize, track, and complete your tasks." },
-      { property: "og:title", content: "Tasks — Task Management" },
-      { property: "og:description", content: "Organize, track, and complete your tasks." },
+      { title: "Operations Desk — UEDCL" },
+      {
+        name: "description",
+        content:
+          "Coordinate UEDCL faults, connections, inspections, and network work.",
+      },
+      { property: "og:title", content: "UEDCL Operations Desk" },
+      {
+        property: "og:description",
+        content:
+          "Coordinate UEDCL faults, connections, inspections, and network work.",
+      },
     ],
   }),
   component: Index,
@@ -60,8 +68,18 @@ const statusLabels: Record<TaskStatus, string> = {
 function Index() {
   const navigate = useNavigate();
   const { user, ready } = useRequireAuth();
-  const [allUsers, setAllUsers] = useState<{ id: string; name: string; email: string }[]>([]);
-  const { tasks, addTask, updateTask, removeTask, cycleStatus, clearDone, toggleAssigneeCompletion } = useTasks();
+  const [allUsers, setAllUsers] = useState<
+    { id: string; name: string; email: string }[]
+  >([]);
+  const {
+    tasks,
+    addTask,
+    updateTask,
+    removeTask,
+    cycleStatus,
+    clearDone,
+    toggleAssigneeCompletion,
+  } = useTasks();
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<Priority>("med");
   const [category, setCategory] = useState<string>("");
@@ -86,11 +104,20 @@ function Index() {
     if (user && (user.role === "ADMIN" || user.role === "EDITOR")) {
       void (async () => {
         try {
-          const res = await fetch("/api/users", { method: "GET", credentials: "include" });
+          const res = await fetch("/api/users", {
+            method: "GET",
+            credentials: "include",
+          });
           if (!res.ok) return;
           const data = await res.json();
           if (Array.isArray(data.users)) {
-            setAllUsers(data.users.map((u: any) => ({ id: u.id, name: u.name, email: u.email })));
+            setAllUsers(
+              data.users.map((u: any) => ({
+                id: u.id,
+                name: u.name,
+                email: u.email,
+              })),
+            );
           }
         } catch {
           // ignore
@@ -128,11 +155,17 @@ function Index() {
     }
 
     const order: Record<Priority, number> = { high: 0, med: 1, low: 2 };
-    const statusOrder: Record<TaskStatus, number> = { todo: 0, in_progress: 1, done: 2 };
+    const statusOrder: Record<TaskStatus, number> = {
+      todo: 0,
+      in_progress: 1,
+      done: 2,
+    };
 
     return [...list].sort((a, b) => {
-      if (a.status !== b.status) return statusOrder[a.status] - statusOrder[b.status];
-      if (order[a.priority] !== order[b.priority]) return order[a.priority] - order[b.priority];
+      if (a.status !== b.status)
+        return statusOrder[a.status] - statusOrder[b.status];
+      if (order[a.priority] !== order[b.priority])
+        return order[a.priority] - order[b.priority];
       if (a.dueDate && b.dueDate) return a.dueDate - b.dueDate;
       if (a.dueDate) return -1;
       if (b.dueDate) return 1;
@@ -220,7 +253,9 @@ function Index() {
           onSubmit={handleAdd}
           noValidate
           className={`rounded-xl border bg-surface-elevated shadow-sm transition focus-within:shadow-md ${
-            addError ? "border-destructive" : "border-border focus-within:border-accent-warm"
+            addError
+              ? "border-destructive"
+              : "border-border focus-within:border-accent-warm"
           }`}
         >
           <div className="flex items-center gap-2 p-2">
@@ -265,7 +300,9 @@ function Index() {
             <div className="space-y-3 border-t border-border px-4 py-3">
               <div className="flex flex-wrap gap-3">
                 <div className="flex min-w-[140px] flex-1 flex-col gap-1">
-                  <label className="text-xs text-muted-foreground">Category</label>
+                  <label className="text-xs text-muted-foreground">
+                    Category
+                  </label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
@@ -280,7 +317,9 @@ function Index() {
                   </select>
                 </div>
                 <div className="flex min-w-[140px] flex-1 flex-col gap-1">
-                  <label className="text-xs text-muted-foreground">Due date</label>
+                  <label className="text-xs text-muted-foreground">
+                    Due date
+                  </label>
                   <input
                     type="date"
                     value={dueDate}
@@ -289,7 +328,9 @@ function Index() {
                   />
                 </div>
                 <div className="flex min-w-[140px] flex-1 flex-col gap-1">
-                  <label className="text-xs text-muted-foreground">Project</label>
+                  <label className="text-xs text-muted-foreground">
+                    Project
+                  </label>
                   <select
                     value={projectId}
                     onChange={(e) => setProjectId(e.target.value)}
@@ -305,7 +346,9 @@ function Index() {
                 </div>
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-xs text-muted-foreground">Description (optional)</label>
+                <label className="text-xs text-muted-foreground">
+                  Description (optional)
+                </label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
@@ -315,10 +358,12 @@ function Index() {
                   className="resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-accent-warm"
                 />
               </div>
-              {(user.role === "ADMIN" || user.role === "EDITOR") && allUsers.length > 0 ? (
+              {(user.role === "ADMIN" || user.role === "EDITOR") &&
+              allUsers.length > 0 ? (
                 <div className="flex flex-col gap-1">
                   <label className="text-xs text-muted-foreground">
-                    Assign to (leave empty to assign to yourself; pick several to share the task)
+                    Assign to (leave empty to assign to yourself; pick several
+                    to share the task)
                   </label>
                   <div className="flex flex-wrap gap-2">
                     {allUsers.map((u) => {
@@ -327,7 +372,9 @@ function Index() {
                         <label
                           key={u.id}
                           className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${
-                            checked ? "border-accent-warm bg-accent-warm/10 text-foreground" : "border-border text-muted-foreground"
+                            checked
+                              ? "border-accent-warm bg-accent-warm/10 text-foreground"
+                              : "border-border text-muted-foreground"
                           }`}
                         >
                           <input
@@ -335,7 +382,9 @@ function Index() {
                             checked={checked}
                             onChange={(e) =>
                               setAssigneeIds((prev) =>
-                                e.target.checked ? [...prev, u.id] : prev.filter((id) => id !== u.id),
+                                e.target.checked
+                                  ? [...prev, u.id]
+                                  : prev.filter((id) => id !== u.id),
                               )
                             }
                             className="sr-only"
@@ -361,13 +410,18 @@ function Index() {
               </>
             ) : (
               <>
-                <ChevronDown className="h-3 w-3" /> Add category, due date, or notes
+                <ChevronDown className="h-3 w-3" /> Add category, due date, or
+                notes
               </>
             )}
           </button>
         </form>
         {addError && (
-          <p id="add-error" role="alert" className="mt-2 text-xs text-destructive">
+          <p
+            id="add-error"
+            role="alert"
+            className="mt-2 text-xs text-destructive"
+          >
             {addError}
           </p>
         )}
@@ -466,7 +520,9 @@ function Index() {
                 onCycle={() => cycleStatus(task.id)}
                 onEdit={() => setEditingId(task.id)}
                 onDelete={() => removeTask(task.id)}
-                onToggleAssignee={(userId, completed) => toggleAssigneeCompletion(task.id, userId, completed)}
+                onToggleAssignee={(userId, completed) =>
+                  toggleAssigneeCompletion(task.id, userId, completed)
+                }
               />
             ),
           )}
@@ -538,7 +594,9 @@ function TaskRow({
           {task.dueDate && (
             <span
               className={`hidden items-center gap-1 text-xs sm:flex ${
-                overdue ? "font-medium text-destructive" : "text-muted-foreground"
+                overdue
+                  ? "font-medium text-destructive"
+                  : "text-muted-foreground"
               }`}
             >
               <Calendar className="h-3 w-3" />
@@ -563,16 +621,24 @@ function TaskRow({
         </div>
       </div>
       <div className="mt-2 ml-9 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-        {task.assignedBy ? <span>Assigned by: {task.assignedBy.name}</span> : null}
+        {task.assignedBy ? (
+          <span>Assigned by: {task.assignedBy.name}</span>
+        ) : null}
         {task.assignees.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1.5">
             {task.assignees.map((a) => (
               <label
                 key={a.userId}
                 className={`flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 ${
-                  a.completed ? "border-accent-warm/60 bg-accent-warm/10 text-foreground" : "border-border"
+                  a.completed
+                    ? "border-accent-warm/60 bg-accent-warm/10 text-foreground"
+                    : "border-border"
                 }`}
-                title={a.userId === currentUserId ? "Click to toggle your completion" : a.name}
+                title={
+                  a.userId === currentUserId
+                    ? "Click to toggle your completion"
+                    : a.name
+                }
               >
                 <input
                   type="checkbox"
@@ -605,7 +671,9 @@ function TaskRow({
           {task.dueDate && (
             <span
               className={`flex items-center gap-1 text-xs ${
-                overdue ? "font-medium text-destructive" : "text-muted-foreground"
+                overdue
+                  ? "font-medium text-destructive"
+                  : "text-muted-foreground"
               }`}
             >
               <Calendar className="h-3 w-3" />
@@ -615,7 +683,9 @@ function TaskRow({
         </div>
       )}
       {task.description && (
-        <p className="mt-2 ml-9 text-sm text-muted-foreground line-clamp-2">{task.description}</p>
+        <p className="mt-2 ml-9 text-sm text-muted-foreground line-clamp-2">
+          {task.description}
+        </p>
       )}
     </li>
   );
@@ -654,7 +724,9 @@ function EditRow({
   const [description, setDescription] = useState(task.description ?? "");
   const [status, setStatus] = useState<TaskStatus>(task.status);
   const [error, setError] = useState<string | null>(null);
-  const [assignee, setAssignee] = useState<string | undefined>(task.userId ?? undefined);
+  const [assignee, setAssignee] = useState<string | undefined>(
+    task.userId ?? undefined,
+  );
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -669,7 +741,16 @@ function EditRow({
       setError(result.error);
       return;
     }
-    onSave(task.id, result.value, priority, category, dueDate, description, status, assignee ?? null);
+    onSave(
+      task.id,
+      result.value,
+      priority,
+      category,
+      dueDate,
+      description,
+      status,
+      assignee ?? null,
+    );
   };
 
   return (
@@ -720,20 +801,21 @@ function EditRow({
             <option value="in_progress">In progress</option>
             <option value="done">Done</option>
           </select>
-          {currentUser && (currentUser.role === "ADMIN" || currentUser.role === "EDITOR") && (
-            <select
-              value={assignee ?? ""}
-              onChange={(e) => setAssignee(e.target.value || undefined)}
-              className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none"
-            >
-              <option value="">Assign to me</option>
-              {allUsers.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name} ({u.email})
-                </option>
-              ))}
-            </select>
-          )}
+          {currentUser &&
+            (currentUser.role === "ADMIN" || currentUser.role === "EDITOR") && (
+              <select
+                value={assignee ?? ""}
+                onChange={(e) => setAssignee(e.target.value || undefined)}
+                className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none"
+              >
+                <option value="">Assign to me</option>
+                {allUsers.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name} ({u.email})
+                  </option>
+                ))}
+              </select>
+            )}
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}

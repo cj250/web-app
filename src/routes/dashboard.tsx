@@ -10,21 +10,33 @@ import {
   Clock,
 } from "lucide-react";
 
-import { useTasks, isOverdue, type Priority, type TaskStatus } from "@/hooks/use-tasks";
+import {
+  useTasks,
+  isOverdue,
+  type Priority,
+  type TaskStatus,
+} from "@/hooks/use-tasks";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
     meta: [
-      { title: "Dashboard — Task Management" },
-      { name: "description", content: "Your progress at a glance." },
-      { property: "og:title", content: "Dashboard — Task Management" },
-      { property: "og:description", content: "Your progress at a glance." },
+      { title: "Operations Dashboard — UEDCL" },
+      { name: "description", content: "UEDCL network operations at a glance." },
+      { property: "og:title", content: "UEDCL Operations Dashboard" },
+      {
+        property: "og:description",
+        content: "Network work, faults, and maintenance progress.",
+      },
     ],
   }),
   component: Dashboard,
 });
 
-const priorityLabel: Record<Priority, string> = { high: "High", med: "Medium", low: "Low" };
+const priorityLabel: Record<Priority, string> = {
+  high: "High",
+  med: "Medium",
+  low: "Low",
+};
 const priorityBar: Record<Priority, string> = {
   high: "bg-destructive",
   med: "bg-accent-warm",
@@ -67,11 +79,14 @@ function Dashboard() {
       byPriority[t.priority].total += 1;
       if (t.status === "done") byPriority[t.priority].done += 1;
       byStatus[t.status] += 1;
-      if (t.category) byCategory[t.category] = (byCategory[t.category] ?? 0) + 1;
+      if (t.category)
+        byCategory[t.category] = (byCategory[t.category] ?? 0) + 1;
     }
 
     const highActive = byPriority.high.total - byPriority.high.done;
-    const recent = [...tasks].sort((a, b) => b.createdAt - a.createdAt).slice(0, 5);
+    const recent = [...tasks]
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 5);
     const overdueTasks = tasks.filter((t) => isOverdue(t)).slice(0, 5);
     const topCategories = Object.entries(byCategory)
       .sort((a, b) => b[1] - a[1])
@@ -97,22 +112,40 @@ function Dashboard() {
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-4xl px-6 py-16 sm:py-20">
         <header className="mb-10">
-          <p className="text-sm uppercase tracking-[0.2em] text-muted-foreground">Overview</p>
+          <p className="text-sm uppercase tracking-[0.2em] text-muted-foreground">
+            Operations overview
+          </p>
           <h1 className="mt-3 font-display text-5xl sm:text-6xl leading-none text-foreground">
-            Dashboard
+            UEDCL desk
           </h1>
           <p className="mt-4 text-muted-foreground">
             {hydrated && stats.total === 0
-              ? "No tasks yet. Add one to see your progress here."
-              : "A quiet look at what's moving."}
+              ? "No operations yet. Add work to see the network view."
+              : "Faults, connections, inspections, and network work at a glance."}
           </p>
         </header>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <StatCard icon={<ListTodo className="h-4 w-4" />} label="Total" value={stats.total} />
-          <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Active" value={stats.active} />
-          <StatCard icon={<Clock className="h-4 w-4" />} label="In progress" value={stats.inProgress} />
-          <StatCard icon={<CheckCircle2 className="h-4 w-4" />} label="Done" value={stats.done} />
+          <StatCard
+            icon={<ListTodo className="h-4 w-4" />}
+            label="Total"
+            value={stats.total}
+          />
+          <StatCard
+            icon={<TrendingUp className="h-4 w-4" />}
+            label="Active"
+            value={stats.active}
+          />
+          <StatCard
+            icon={<Clock className="h-4 w-4" />}
+            label="In progress"
+            value={stats.inProgress}
+          />
+          <StatCard
+            icon={<CheckCircle2 className="h-4 w-4" />}
+            label="Done"
+            value={stats.done}
+          />
           <StatCard
             icon={<Flame className="h-4 w-4" />}
             label="High priority"
@@ -129,7 +162,9 @@ function Dashboard() {
 
         <section className="mt-10 rounded-xl border border-border bg-surface-elevated p-6">
           <div className="flex items-baseline justify-between">
-            <h2 className="font-display text-2xl text-foreground">Completion</h2>
+            <h2 className="font-display text-2xl text-foreground">
+              Completion
+            </h2>
             <span className="text-sm text-muted-foreground">{stats.pct}%</span>
           </div>
           <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -149,11 +184,16 @@ function Dashboard() {
             <ul className="mt-4 space-y-3">
               {(["todo", "in_progress", "done"] as TaskStatus[]).map((s) => {
                 const count = stats.byStatus[s];
-                const pct = stats.total === 0 ? 0 : Math.round((count / stats.total) * 100);
+                const pct =
+                  stats.total === 0
+                    ? 0
+                    : Math.round((count / stats.total) * 100);
                 return (
                   <li key={s}>
                     <div className="flex items-center justify-between text-sm">
-                      <span className="font-medium text-foreground">{statusLabel[s]}</span>
+                      <span className="font-medium text-foreground">
+                        {statusLabel[s]}
+                      </span>
                       <span className="text-muted-foreground">{count}</span>
                     </div>
                     <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -169,7 +209,9 @@ function Dashboard() {
           </section>
 
           <section className="rounded-xl border border-border bg-surface-elevated p-6">
-            <h2 className="font-display text-2xl text-foreground">By priority</h2>
+            <h2 className="font-display text-2xl text-foreground">
+              By priority
+            </h2>
             <ul className="mt-4 space-y-4">
               {(["high", "med", "low"] as Priority[]).map((p) => {
                 const { total, done } = stats.byPriority[p];
@@ -177,7 +219,9 @@ function Dashboard() {
                 return (
                   <li key={p}>
                     <div className="flex items-center justify-between text-sm">
-                      <span className="font-medium text-foreground">{priorityLabel[p]}</span>
+                      <span className="font-medium text-foreground">
+                        {priorityLabel[p]}
+                      </span>
                       <span className="text-muted-foreground">
                         {done} / {total}
                       </span>
@@ -197,15 +241,16 @@ function Dashboard() {
 
         {stats.topCategories.length > 0 && (
           <section className="mt-6 rounded-xl border border-border bg-surface-elevated p-6">
-            <h2 className="font-display text-2xl text-foreground">By category</h2>
+            <h2 className="font-display text-2xl text-foreground">
+              By category
+            </h2>
             <ul className="mt-4 flex flex-wrap gap-2">
               {stats.topCategories.map(([cat, count]) => (
                 <li
                   key={cat}
                   className="rounded-lg bg-muted px-3 py-1.5 text-sm text-foreground"
                 >
-                  {cat}{" "}
-                  <span className="text-muted-foreground">({count})</span>
+                  {cat} <span className="text-muted-foreground">({count})</span>
                 </li>
               ))}
             </ul>
@@ -222,7 +267,9 @@ function Dashboard() {
                     className={`inline-block h-2 w-2 shrink-0 rounded-full ${priorityBar[t.priority]}`}
                     aria-hidden
                   />
-                  <span className="flex-1 truncate text-sm text-foreground">{t.title}</span>
+                  <span className="flex-1 truncate text-sm text-foreground">
+                    {t.title}
+                  </span>
                   <span className="text-xs font-medium text-destructive">
                     {t.dueDate &&
                       new Date(t.dueDate).toLocaleDateString(undefined, {
@@ -239,7 +286,10 @@ function Dashboard() {
         <section className="mt-6 rounded-xl border border-border bg-surface-elevated p-6">
           <div className="flex items-baseline justify-between">
             <h2 className="font-display text-2xl text-foreground">Recent</h2>
-            <Link to="/" className="text-xs text-muted-foreground transition hover:text-foreground">
+            <Link
+              to="/"
+              className="text-xs text-muted-foreground transition hover:text-foreground"
+            >
               View all
             </Link>
           </div>

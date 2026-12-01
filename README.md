@@ -1,8 +1,8 @@
-# Task Tracking Application — UEDCL Internship Project
+# UEDCL Operations Desk
 
-A task-tracking web app with authentication, role-based access control, and
-project/task management, built with TanStack Start (React 19), Prisma, and
-SQLite.
+A combined UEDCL operations app with authentication, role-based access control,
+project/task management, and transformer asset tracking. Built with TanStack
+Start (React 19), Prisma, and SQLite.
 
 ## Tech stack
 
@@ -44,10 +44,10 @@ The app will be available at the URL printed in your terminal (typically `http:/
 
 ## Seeded login credentials
 
-| Role  | Email             | Password  |
-|-------|-------------------|-----------|
-| Admin | admin@tasks.app   | admin123  |
-| User  | user@tasks.app    | user123   |
+| Role  | Email                | Password |
+| ----- | -------------------- | -------- |
+| Admin | admin@uedcl.co.ug    | admin123 |
+| User  | engineer@uedcl.co.ug | user123  |
 
 ## Running tests
 
@@ -90,6 +90,7 @@ themselves, or to multiple people; a regular USER creating a task is
 automatically its sole assignee.
 
 Relevant endpoints:
+
 - `POST /api/tasks` — accepts an optional `assigneeIds: string[]` (ADMIN/EDITOR only)
 - `POST /api/tasks/:id/assignees` — add one or more people to an existing task
 - `DELETE /api/tasks/:id/assignees/:userId` — remove someone
@@ -101,7 +102,7 @@ Relevant endpoints:
 Each project has a `ProjectMember` list (the project's owner is added
 automatically when it's created). The owner, or an ADMIN/EDITOR, can add or
 remove members from the project detail page. Note this currently controls
-*team membership/visibility on the project page*, not who can see the
+_team membership/visibility on the project page_, not who can see the
 project in the first place — every authenticated user can still see every
 project in the `/projects` list (see Known limitations below).
 
@@ -134,7 +135,7 @@ that triggered it.
   have this limitation — they're stored in the database (see below) — but
   a multi-instance deployment would still need a shared rate-limit store
   (e.g. Redis).
-- Project *visibility* is still all-or-nothing across every authenticated
+- Project _visibility_ is still all-or-nothing across every authenticated
   user — `ProjectMember` tracks team membership shown on the project page,
   but doesn't yet restrict who can view or list a project in the first
   place. Restricting the `/api/projects` list to members-only would be the

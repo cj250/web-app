@@ -41,14 +41,26 @@ import {
   type TaskStatus,
   type Priority,
 } from "./lib/tasks-store";
-import { listProjects, getProject, createProject, updateProject, deleteProject, addMembers, removeMember } from "./lib/projects-store";
+import {
+  listProjects,
+  getProject,
+  createProject,
+  updateProject,
+  deleteProject,
+  addMembers,
+  removeMember,
+} from "./lib/projects-store";
 import { logActivity, listActivity } from "./lib/activity-log";
 import { checkRateLimit, getClientIp } from "./lib/rate-limit";
 import { isValidEmail, passwordIssue, nameIssue } from "./lib/validation";
 import { withSecurityHeaders } from "./lib/security";
 
 type ServerEntry = {
-  fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
+  fetch: (
+    request: Request,
+    env: unknown,
+    ctx: unknown,
+  ) => Promise<Response> | Response;
 };
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
@@ -70,64 +82,106 @@ function jsonResponse(body: unknown, init?: ResponseInit) {
 }
 
 async function requireUser(request: Request) {
-  const headerToken = getAccessTokenFromHeader(request.headers.get("authorization"));
+  const headerToken = getAccessTokenFromHeader(
+    request.headers.get("authorization"),
+  );
   if (headerToken) {
     const payload = await verifyAccessToken(headerToken);
     if (payload) return payload;
   }
 
   // Fallback to refresh-token cookie based session
-  const refreshToken = getRefreshTokenFromCookie(request.headers.get("cookie") ?? undefined);
+  const refreshToken = getRefreshTokenFromCookie(
+    request.headers.get("cookie") ?? undefined,
+  );
   if (!refreshToken) return null;
   const session = await findRefreshSession(refreshToken);
   if (!session) return null;
   const user = await getPublicUserById(session.userId);
   if (!user) return null;
   // Return a minimal payload compatible with AuthTokenPayload
-  return { id: user.id, email: user.email, name: user.name, role: user.role, iat: Date.now(), exp: Date.now() + 1000 };
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    iat: Date.now(),
+    exp: Date.now() + 1000,
+  };
 }
 
 async function requireAdmin(request: Request) {
-  const headerToken = getAccessTokenFromHeader(request.headers.get("authorization"));
+  const headerToken = getAccessTokenFromHeader(
+    request.headers.get("authorization"),
+  );
   if (headerToken) {
     const payload = await verifyAccessToken(headerToken);
     if (payload && payload.role === "ADMIN") return payload;
   }
 
   // Fallback to refresh-token cookie based session
-  const refreshToken = getRefreshTokenFromCookie(request.headers.get("cookie") ?? undefined);
+  const refreshToken = getRefreshTokenFromCookie(
+    request.headers.get("cookie") ?? undefined,
+  );
   if (!refreshToken) return null;
   const session = await findRefreshSession(refreshToken);
   if (!session) return null;
   const user = await getPublicUserById(session.userId);
   if (!user || user.role !== "ADMIN") return null;
-  return { id: user.id, email: user.email, name: user.name, role: user.role, iat: Date.now(), exp: Date.now() + 1000 };
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    iat: Date.now(),
+    exp: Date.now() + 1000,
+  };
 }
 
 async function handleAuthLogin(request: Request) {
   try {
     const ip = getClientIp(request);
     if (!checkRateLimit(`login:${ip}`, 10, 60_000)) {
-      return jsonResponse({ error: "Too many login attempts. Please wait a minute and try again." }, { status: 429 });
+      return jsonResponse(
+        {
+          error: "Too many login attempts. Please wait a minute and try again.",
+        },
+        { status: 429 },
+      );
     }
 
     const body = await request.json();
-    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const email =
+      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
 
     if (!email || !password) {
-      return jsonResponse({ error: "Email and password are required." }, { status: 400 });
+      return jsonResponse(
+        { error: "Email and password are required." },
+        { status: 400 },
+      );
     }
     if (!isValidEmail(email)) {
-      return jsonResponse({ error: "Enter a valid email address." }, { status: 400 });
+      return jsonResponse(
+        { error: "Enter a valid email address." },
+        { status: 400 },
+      );
     }
 
     const user = await findUserByEmail(email);
     if (!user || !(await verifyUserPassword(user, password))) {
-      return jsonResponse({ error: "Invalid email or password." }, { status: 401 });
+      return jsonResponse(
+        { error: "Invalid email or password." },
+        { status: 401 },
+      );
     }
 
-    void logActivity({ userId: user.id, action: "user.login", entityType: "User", entityId: user.id });
+    void logActivity({
+      userId: user.id,
+      action: "user.login",
+      entityType: "User",
+      entityId: user.id,
+    });
 
     const accessToken = await createAccessToken({
       id: user.id,
@@ -136,23 +190,28 @@ async function handleAuthLogin(request: Request) {
       role: user.role as "ADMIN" | "EDITOR" | "USER",
     });
     const refreshToken = createRefreshToken();
-    await createRefreshSession(user.id, refreshToken, Date.now() + 1000 * 60 * 60 * 24 * 7);
+    await createRefreshSession(
+      user.id,
+      refreshToken,
+      Date.now() + 1000 * 60 * 60 * 24 * 7,
+    );
 
-        // In development include the raw refresh token in the response body as a fallback
-        // so the client can store it when cookies can't be shared across ports.
-        const respBody: any = {
-          user: getPublicUserFromPayload((await verifyAccessToken(accessToken))!),
-          accessToken,
-        };
-        if (process.env.NODE_ENV !== "production") respBody.refreshToken = refreshToken;
+    // In development include the raw refresh token in the response body as a fallback
+    // so the client can store it when cookies can't be shared across ports.
+    const respBody: any = {
+      user: getPublicUserFromPayload((await verifyAccessToken(accessToken))!),
+      accessToken,
+    };
+    if (process.env.NODE_ENV !== "production")
+      respBody.refreshToken = refreshToken;
 
-        return new Response(JSON.stringify(respBody), {
-          status: 200,
-          headers: {
-            "content-type": "application/json; charset=utf-8",
-            "Set-Cookie": createRefreshCookie(refreshToken),
-          },
-        });
+    return new Response(JSON.stringify(respBody), {
+      status: 200,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "Set-Cookie": createRefreshCookie(refreshToken),
+      },
+    });
   } catch {
     return jsonResponse({ error: "Unable to log in." }, { status: 500 });
   }
@@ -162,19 +221,32 @@ async function handleAuthRegister(request: Request) {
   try {
     const ip = getClientIp(request);
     if (!checkRateLimit(`register:${ip}`, 5, 60_000)) {
-      return jsonResponse({ error: "Too many registration attempts. Please wait a minute and try again." }, { status: 429 });
+      return jsonResponse(
+        {
+          error:
+            "Too many registration attempts. Please wait a minute and try again.",
+        },
+        { status: 429 },
+      );
     }
 
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";
-    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const email =
+      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
 
     if (!name || !email || !password) {
-      return jsonResponse({ error: "Name, email, and password are required." }, { status: 400 });
+      return jsonResponse(
+        { error: "Name, email, and password are required." },
+        { status: 400 },
+      );
     }
     if (!isValidEmail(email)) {
-      return jsonResponse({ error: "Enter a valid email address." }, { status: 400 });
+      return jsonResponse(
+        { error: "Enter a valid email address." },
+        { status: 400 },
+      );
     }
     const nameErr = nameIssue(name);
     if (nameErr) return jsonResponse({ error: nameErr }, { status: 400 });
@@ -183,10 +255,18 @@ async function handleAuthRegister(request: Request) {
 
     const user = await createUser(name, email, password);
     if (!user) {
-      return jsonResponse({ error: "A user with that email already exists." }, { status: 409 });
+      return jsonResponse(
+        { error: "A user with that email already exists." },
+        { status: 409 },
+      );
     }
 
-    void logActivity({ userId: user.id, action: "user.registered", entityType: "User", entityId: user.id });
+    void logActivity({
+      userId: user.id,
+      action: "user.registered",
+      entityType: "User",
+      entityId: user.id,
+    });
 
     const accessToken = await createAccessToken({
       id: user.id,
@@ -195,18 +275,23 @@ async function handleAuthRegister(request: Request) {
       role: user.role,
     });
     const refreshToken = createRefreshToken();
-    await createRefreshSession(user.id, refreshToken, Date.now() + 1000 * 60 * 60 * 24 * 7);
+    await createRefreshSession(
+      user.id,
+      refreshToken,
+      Date.now() + 1000 * 60 * 60 * 24 * 7,
+    );
 
-        const respBody: any = { user, accessToken };
-        if (process.env.NODE_ENV !== "production") respBody.refreshToken = refreshToken;
+    const respBody: any = { user, accessToken };
+    if (process.env.NODE_ENV !== "production")
+      respBody.refreshToken = refreshToken;
 
-        return new Response(JSON.stringify(respBody), {
-          status: 201,
-          headers: {
-            "content-type": "application/json; charset=utf-8",
-            "Set-Cookie": createRefreshCookie(refreshToken),
-          },
-        });
+    return new Response(JSON.stringify(respBody), {
+      status: 201,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "Set-Cookie": createRefreshCookie(refreshToken),
+      },
+    });
   } catch (error) {
     console.error("Auth register error:", error);
     return jsonResponse({ error: "Unable to register." }, { status: 500 });
@@ -215,7 +300,9 @@ async function handleAuthRegister(request: Request) {
 
 async function handleAuthRefresh(request: Request) {
   // Accept refresh token from cookie (preferred) or JSON body (dev fallback)
-  let token = getRefreshTokenFromCookie(request.headers.get("cookie") ?? undefined);
+  let token = getRefreshTokenFromCookie(
+    request.headers.get("cookie") ?? undefined,
+  );
   if (!token) {
     try {
       const parsed = await request.json();
@@ -265,7 +352,11 @@ async function handleAuthRefresh(request: Request) {
     role: user.role,
   });
   const refreshToken = createRefreshToken();
-  const rotated = await rotateRefreshSession(token, refreshToken, Date.now() + 1000 * 60 * 60 * 24 * 7);
+  const rotated = await rotateRefreshSession(
+    token,
+    refreshToken,
+    Date.now() + 1000 * 60 * 60 * 24 * 7,
+  );
   if (!rotated) {
     await revokeRefreshSession(token);
     return new Response(JSON.stringify({ error: "Unauthorized." }), {
@@ -277,20 +368,23 @@ async function handleAuthRefresh(request: Request) {
     });
   }
 
-    const respBody: any = { user, accessToken };
-    if (process.env.NODE_ENV !== "production") respBody.refreshToken = refreshToken;
+  const respBody: any = { user, accessToken };
+  if (process.env.NODE_ENV !== "production")
+    respBody.refreshToken = refreshToken;
 
-    return new Response(JSON.stringify(respBody), {
-      status: 200,
-      headers: {
+  return new Response(JSON.stringify(respBody), {
+    status: 200,
+    headers: {
       "content-type": "application/json; charset=utf-8",
       "Set-Cookie": createRefreshCookie(refreshToken),
-      },
-    });
+    },
+  });
 }
 
 async function handleAuthLogout(request: Request) {
-  const refreshToken = getRefreshTokenFromCookie(request.headers.get("cookie") ?? undefined);
+  const refreshToken = getRefreshTokenFromCookie(
+    request.headers.get("cookie") ?? undefined,
+  );
   if (refreshToken) {
     await revokeRefreshSession(refreshToken);
   }
@@ -305,7 +399,9 @@ async function handleAuthLogout(request: Request) {
 }
 
 async function handleAuthSession(request: Request) {
-  const token = getRefreshTokenFromCookie(request.headers.get("cookie") ?? undefined);
+  const token = getRefreshTokenFromCookie(
+    request.headers.get("cookie") ?? undefined,
+  );
   if (!token) {
     return new Response(JSON.stringify({ error: "Not authenticated." }), {
       status: 401,
@@ -347,23 +443,47 @@ async function handleReset(request: Request): Promise<Response> {
   }
 
   if (process.env.NODE_ENV === "production") {
-    return jsonResponse({ error: "Reset is disabled in production." }, { status: 403 });
+    return jsonResponse(
+      { error: "Reset is disabled in production." },
+      { status: 403 },
+    );
   }
 
   // Even in development, require a token set in .env so this can't be
   // triggered by any page/script that merely knows the URL.
   const devSecret = process.env.DEV_RESET_TOKEN;
   if (!devSecret || request.headers.get("x-dev-reset-token") !== devSecret) {
-    return jsonResponse({ error: "Missing or invalid dev reset token." }, { status: 403 });
+    return jsonResponse(
+      { error: "Missing or invalid dev reset token." },
+      { status: 403 },
+    );
   }
 
   try {
     await prisma.user.deleteMany({});
-    const admin = await createUser("Admin User", "admin@tasks.app", "admin123", "ADMIN");
-    const user = await createUser("Default User", "user@tasks.app", "user123", "USER");
-    const editor = await createUser("Editor User", "editor@tasks.app", "editor123", "EDITOR");
+    const admin = await createUser(
+      "Admin User",
+      "admin@tasks.app",
+      "admin123",
+      "ADMIN",
+    );
+    const user = await createUser(
+      "Default User",
+      "user@tasks.app",
+      "user123",
+      "USER",
+    );
+    const editor = await createUser(
+      "Editor User",
+      "editor@tasks.app",
+      "editor123",
+      "EDITOR",
+    );
 
-    return jsonResponse({ ok: true, users: [admin, user, editor].filter(Boolean) });
+    return jsonResponse({
+      ok: true,
+      users: [admin, user, editor].filter(Boolean),
+    });
   } catch (error) {
     console.error("Reset error:", error);
     return jsonResponse({ error: "Unable to reset data." }, { status: 500 });
@@ -423,7 +543,8 @@ async function handleTasks(request: Request, url: URL): Promise<Response> {
   if (request.method === "GET") {
     const projectId = url.searchParams.get("projectId") ?? undefined;
     const tasks =
-      (auth.role === "ADMIN" || auth.role === "EDITOR") && url.searchParams.get("all") === "true"
+      (auth.role === "ADMIN" || auth.role === "EDITOR") &&
+      url.searchParams.get("all") === "true"
         ? await listAllTasks({ projectId })
         : await listTasksForUser(auth.id, { projectId });
     return jsonResponse({ tasks });
@@ -436,15 +557,24 @@ async function handleTasks(request: Request, url: URL): Promise<Response> {
       if (!title) {
         return jsonResponse({ error: "Title is required." }, { status: 400 });
       }
-      const priority: Priority = body.priority === "low" || body.priority === "high" ? body.priority : "med";
+      const priority: Priority =
+        body.priority === "low" || body.priority === "high"
+          ? body.priority
+          : "med";
       const status: TaskStatus | undefined =
-        body.status === "todo" || body.status === "in_progress" || body.status === "done" ? body.status : undefined;
+        body.status === "todo" ||
+        body.status === "in_progress" ||
+        body.status === "done"
+          ? body.status
+          : undefined;
       // Only ADMIN/EDITOR can assign a task to people other than themselves,
       // and can assign to more than one person at once.
       let assigneeIds: string[] | undefined;
       if (auth.role === "ADMIN" || auth.role === "EDITOR") {
         if (Array.isArray(body.assigneeIds)) {
-          assigneeIds = body.assigneeIds.filter((v: unknown) => typeof v === "string");
+          assigneeIds = body.assigneeIds.filter(
+            (v: unknown) => typeof v === "string",
+          );
         } else if (typeof body.userId === "string") {
           assigneeIds = [body.userId];
         }
@@ -455,11 +585,18 @@ async function handleTasks(request: Request, url: URL): Promise<Response> {
         priority,
         dueDate: typeof body.dueDate === "number" ? body.dueDate : undefined,
         category: typeof body.category === "string" ? body.category : undefined,
-        description: typeof body.description === "string" ? body.description : undefined,
+        description:
+          typeof body.description === "string" ? body.description : undefined,
         projectId: typeof body.projectId === "string" ? body.projectId : null,
         assigneeIds,
       });
-      void logActivity({ userId: auth.id, action: "task.created", entityType: "Task", entityId: task.id, metadata: { title } });
+      void logActivity({
+        userId: auth.id,
+        action: "task.created",
+        entityType: "Task",
+        entityId: task.id,
+        metadata: { title },
+      });
       return jsonResponse({ task }, { status: 201 });
     } catch {
       return jsonResponse({ error: "Unable to create task." }, { status: 500 });
@@ -481,7 +618,11 @@ async function handleClearDoneTasks(request: Request): Promise<Response> {
   return jsonResponse({ ok: true });
 }
 
-async function handleTaskById(request: Request, url: URL, id: string): Promise<Response> {
+async function handleTaskById(
+  request: Request,
+  url: URL,
+  id: string,
+): Promise<Response> {
   const auth = await requireUser(request);
   if (!auth) {
     return jsonResponse({ error: "Not authenticated." }, { status: 401 });
@@ -492,16 +633,37 @@ async function handleTaskById(request: Request, url: URL, id: string): Promise<R
       const body = await request.json();
       const patch: Parameters<typeof updateTask>[2] = {};
       if (typeof body.title === "string") patch.title = body.title.trim();
-      if (body.status === "todo" || body.status === "in_progress" || body.status === "done") patch.status = body.status;
-      if (body.priority === "low" || body.priority === "med" || body.priority === "high") patch.priority = body.priority;
-      if (body.dueDate === null || typeof body.dueDate === "number") patch.dueDate = body.dueDate;
-      if (body.category === null || typeof body.category === "string") patch.category = body.category;
-      if (body.description === null || typeof body.description === "string") patch.description = body.description;
-      if (body.projectId === null || typeof body.projectId === "string") patch.projectId = body.projectId;
+      if (
+        body.status === "todo" ||
+        body.status === "in_progress" ||
+        body.status === "done"
+      )
+        patch.status = body.status;
+      if (
+        body.priority === "low" ||
+        body.priority === "med" ||
+        body.priority === "high"
+      )
+        patch.priority = body.priority;
+      if (body.dueDate === null || typeof body.dueDate === "number")
+        patch.dueDate = body.dueDate;
+      if (body.category === null || typeof body.category === "string")
+        patch.category = body.category;
+      if (body.description === null || typeof body.description === "string")
+        patch.description = body.description;
+      if (body.projectId === null || typeof body.projectId === "string")
+        patch.projectId = body.projectId;
 
       const task = await updateTask(auth.id, id, patch, auth.role);
-      if (!task) return jsonResponse({ error: "Task not found." }, { status: 404 });
-      void logActivity({ userId: auth.id, action: "task.updated", entityType: "Task", entityId: id, metadata: patch });
+      if (!task)
+        return jsonResponse({ error: "Task not found." }, { status: 404 });
+      void logActivity({
+        userId: auth.id,
+        action: "task.updated",
+        entityType: "Task",
+        entityId: id,
+        metadata: patch,
+      });
       return jsonResponse({ task });
     } catch {
       return jsonResponse({ error: "Unable to update task." }, { status: 500 });
@@ -510,15 +672,24 @@ async function handleTaskById(request: Request, url: URL, id: string): Promise<R
 
   if (request.method === "DELETE") {
     const removed = await deleteTask(auth.id, id, auth.role);
-    if (!removed) return jsonResponse({ error: "Task not found." }, { status: 404 });
-    void logActivity({ userId: auth.id, action: "task.deleted", entityType: "Task", entityId: id });
+    if (!removed)
+      return jsonResponse({ error: "Task not found." }, { status: 404 });
+    void logActivity({
+      userId: auth.id,
+      action: "task.deleted",
+      entityType: "Task",
+      entityId: id,
+    });
     return jsonResponse({ ok: true });
   }
 
   return jsonResponse({ error: "Not found." }, { status: 404 });
 }
 
-async function handleTaskAssignees(request: Request, taskId: string): Promise<Response> {
+async function handleTaskAssignees(
+  request: Request,
+  taskId: string,
+): Promise<Response> {
   const auth = await requireUser(request);
   if (!auth) {
     return jsonResponse({ error: "Not authenticated." }, { status: 401 });
@@ -533,21 +704,43 @@ async function handleTaskAssignees(request: Request, taskId: string): Promise<Re
           ? [body.userId]
           : [];
       if (userIds.length === 0) {
-        return jsonResponse({ error: "At least one userId is required." }, { status: 400 });
+        return jsonResponse(
+          { error: "At least one userId is required." },
+          { status: 400 },
+        );
       }
       const task = await addAssignees(taskId, userIds, auth.id, auth.role);
-      if (!task) return jsonResponse({ error: "Task not found or you don't have permission to assign it." }, { status: 404 });
-      void logActivity({ userId: auth.id, action: "task.assignee_added", entityType: "Task", entityId: taskId, metadata: { userIds } });
+      if (!task)
+        return jsonResponse(
+          {
+            error: "Task not found or you don't have permission to assign it.",
+          },
+          { status: 404 },
+        );
+      void logActivity({
+        userId: auth.id,
+        action: "task.assignee_added",
+        entityType: "Task",
+        entityId: taskId,
+        metadata: { userIds },
+      });
       return jsonResponse({ task });
     } catch {
-      return jsonResponse({ error: "Unable to add assignees." }, { status: 500 });
+      return jsonResponse(
+        { error: "Unable to add assignees." },
+        { status: 500 },
+      );
     }
   }
 
   return jsonResponse({ error: "Not found." }, { status: 404 });
 }
 
-async function handleRemoveTaskAssignee(request: Request, taskId: string, userId: string): Promise<Response> {
+async function handleRemoveTaskAssignee(
+  request: Request,
+  taskId: string,
+  userId: string,
+): Promise<Response> {
   const auth = await requireUser(request);
   if (!auth) {
     return jsonResponse({ error: "Not authenticated." }, { status: 401 });
@@ -556,12 +749,26 @@ async function handleRemoveTaskAssignee(request: Request, taskId: string, userId
     return jsonResponse({ error: "Not found." }, { status: 404 });
   }
   const task = await removeAssignee(taskId, userId, auth.id, auth.role);
-  if (!task) return jsonResponse({ error: "Task not found or you don't have permission to edit it." }, { status: 404 });
-  void logActivity({ userId: auth.id, action: "task.assignee_removed", entityType: "Task", entityId: taskId, metadata: { userId } });
+  if (!task)
+    return jsonResponse(
+      { error: "Task not found or you don't have permission to edit it." },
+      { status: 404 },
+    );
+  void logActivity({
+    userId: auth.id,
+    action: "task.assignee_removed",
+    entityType: "Task",
+    entityId: taskId,
+    metadata: { userId },
+  });
   return jsonResponse({ task });
 }
 
-async function handleTaskAssigneeCompletion(request: Request, taskId: string, userId: string): Promise<Response> {
+async function handleTaskAssigneeCompletion(
+  request: Request,
+  taskId: string,
+  userId: string,
+): Promise<Response> {
   const auth = await requireUser(request);
   if (!auth) {
     return jsonResponse({ error: "Not authenticated." }, { status: 401 });
@@ -572,12 +779,119 @@ async function handleTaskAssigneeCompletion(request: Request, taskId: string, us
   try {
     const body = await request.json();
     const completed = Boolean(body.completed);
-    const task = await setAssigneeCompletion(taskId, userId, completed, auth.id, auth.role);
-    if (!task) return jsonResponse({ error: "Not found or you don't have permission to update this." }, { status: 404 });
+    const task = await setAssigneeCompletion(
+      taskId,
+      userId,
+      completed,
+      auth.id,
+      auth.role,
+    );
+    if (!task)
+      return jsonResponse(
+        { error: "Not found or you don't have permission to update this." },
+        { status: 404 },
+      );
     return jsonResponse({ task });
   } catch {
-    return jsonResponse({ error: "Unable to update completion." }, { status: 500 });
+    return jsonResponse(
+      { error: "Unable to update completion." },
+      { status: 500 },
+    );
   }
+}
+
+async function handleTransformers(request: Request): Promise<Response> {
+  const auth = await requireUser(request);
+  if (!auth)
+    return jsonResponse({ error: "Not authenticated." }, { status: 401 });
+
+  if (request.method === "GET") {
+    const transformers = await prisma.transformer.findMany({
+      orderBy: { updatedAt: "desc" },
+    });
+    return jsonResponse({
+      transformers: transformers.map((transformer) => ({
+        ...transformer,
+        createdAt: transformer.createdAt.getTime(),
+        updatedAt: transformer.updatedAt.getTime(),
+        lastInspectedAt: transformer.lastInspectedAt?.getTime(),
+      })),
+    });
+  }
+
+  if (request.method === "POST") {
+    if (auth.role !== "ADMIN" && auth.role !== "EDITOR") {
+      return jsonResponse(
+        { error: "Only admins and editors can add transformers." },
+        { status: 403 },
+      );
+    }
+    try {
+      const body = await request.json();
+      const serialNumber =
+        typeof body.serialNumber === "string" ? body.serialNumber.trim() : "";
+      const name = typeof body.name === "string" ? body.name.trim() : "";
+      const location =
+        typeof body.location === "string" ? body.location.trim() : "";
+      const district =
+        typeof body.district === "string" ? body.district.trim() : "";
+      const ratingKva = Number(body.ratingKva);
+      if (
+        !serialNumber ||
+        !name ||
+        !location ||
+        !district ||
+        !Number.isFinite(ratingKva) ||
+        ratingKva <= 0
+      ) {
+        return jsonResponse(
+          {
+            error:
+              "Serial number, name, location, district, and valid kVA rating are required.",
+          },
+          { status: 400 },
+        );
+      }
+      const status =
+        body.status === "maintenance" || body.status === "offline"
+          ? body.status
+          : "active";
+      const transformer = await prisma.transformer.create({
+        data: {
+          serialNumber,
+          name,
+          location,
+          district,
+          ratingKva: Math.round(ratingKva),
+          status,
+        },
+      });
+      void logActivity({
+        userId: auth.id,
+        action: "transformer.created",
+        entityType: "Transformer",
+        entityId: transformer.id,
+        metadata: { serialNumber, name },
+      });
+      return jsonResponse({ transformer }, { status: 201 });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.includes("Unique constraint")
+      ) {
+        return jsonResponse(
+          { error: "That serial number already exists." },
+          { status: 409 },
+        );
+      }
+      return jsonResponse(
+        { error: "Unable to add transformer." },
+        { status: 500 },
+      );
+    }
+  }
+
+  return jsonResponse({ error: "Not found." }, { status: 404 });
 }
 
 async function handleProjects(request: Request): Promise<Response> {
@@ -596,24 +910,45 @@ async function handleProjects(request: Request): Promise<Response> {
       const body = await request.json();
       const name = typeof body.name === "string" ? body.name.trim() : "";
       if (!name) {
-        return jsonResponse({ error: "Project name is required." }, { status: 400 });
+        return jsonResponse(
+          { error: "Project name is required." },
+          { status: 400 },
+        );
       }
       if (name.length > 120) {
-        return jsonResponse({ error: "Project name is too long." }, { status: 400 });
+        return jsonResponse(
+          { error: "Project name is too long." },
+          { status: 400 },
+        );
       }
-      const description = typeof body.description === "string" ? body.description.trim() : undefined;
+      const description =
+        typeof body.description === "string"
+          ? body.description.trim()
+          : undefined;
       const project = await createProject(auth.id, { name, description });
-      void logActivity({ userId: auth.id, action: "project.created", entityType: "Project", entityId: project.id, metadata: { name } });
+      void logActivity({
+        userId: auth.id,
+        action: "project.created",
+        entityType: "Project",
+        entityId: project.id,
+        metadata: { name },
+      });
       return jsonResponse({ project }, { status: 201 });
     } catch {
-      return jsonResponse({ error: "Unable to create project." }, { status: 500 });
+      return jsonResponse(
+        { error: "Unable to create project." },
+        { status: 500 },
+      );
     }
   }
 
   return jsonResponse({ error: "Not found." }, { status: 404 });
 }
 
-async function handleProjectById(request: Request, id: string): Promise<Response> {
+async function handleProjectById(
+  request: Request,
+  id: string,
+): Promise<Response> {
   const auth = await requireUser(request);
   if (!auth) {
     return jsonResponse({ error: "Not authenticated." }, { status: 401 });
@@ -621,7 +956,8 @@ async function handleProjectById(request: Request, id: string): Promise<Response
 
   if (request.method === "GET") {
     const project = await getProject(id);
-    if (!project) return jsonResponse({ error: "Project not found." }, { status: 404 });
+    if (!project)
+      return jsonResponse({ error: "Project not found." }, { status: 404 });
     return jsonResponse({ project });
   }
 
@@ -631,32 +967,67 @@ async function handleProjectById(request: Request, id: string): Promise<Response
       const patch: Parameters<typeof updateProject>[3] = {};
       if (typeof body.name === "string") {
         const name = body.name.trim();
-        if (!name) return jsonResponse({ error: "Project name can't be empty." }, { status: 400 });
+        if (!name)
+          return jsonResponse(
+            { error: "Project name can't be empty." },
+            { status: 400 },
+          );
         patch.name = name;
       }
-      if (body.description === null || typeof body.description === "string") patch.description = body.description;
-      if (body.status === "active" || body.status === "archived") patch.status = body.status;
+      if (body.description === null || typeof body.description === "string")
+        patch.description = body.description;
+      if (body.status === "active" || body.status === "archived")
+        patch.status = body.status;
 
       const project = await updateProject(id, auth.id, auth.role, patch);
-      if (!project) return jsonResponse({ error: "Project not found or you don't have permission to edit it." }, { status: 404 });
-      void logActivity({ userId: auth.id, action: "project.updated", entityType: "Project", entityId: id, metadata: patch });
+      if (!project)
+        return jsonResponse(
+          {
+            error: "Project not found or you don't have permission to edit it.",
+          },
+          { status: 404 },
+        );
+      void logActivity({
+        userId: auth.id,
+        action: "project.updated",
+        entityType: "Project",
+        entityId: id,
+        metadata: patch,
+      });
       return jsonResponse({ project });
     } catch {
-      return jsonResponse({ error: "Unable to update project." }, { status: 500 });
+      return jsonResponse(
+        { error: "Unable to update project." },
+        { status: 500 },
+      );
     }
   }
 
   if (request.method === "DELETE") {
     const removed = await deleteProject(id, auth.id, auth.role);
-    if (!removed) return jsonResponse({ error: "Project not found or you don't have permission to delete it." }, { status: 404 });
-    void logActivity({ userId: auth.id, action: "project.deleted", entityType: "Project", entityId: id });
+    if (!removed)
+      return jsonResponse(
+        {
+          error: "Project not found or you don't have permission to delete it.",
+        },
+        { status: 404 },
+      );
+    void logActivity({
+      userId: auth.id,
+      action: "project.deleted",
+      entityType: "Project",
+      entityId: id,
+    });
     return jsonResponse({ ok: true });
   }
 
   return jsonResponse({ error: "Not found." }, { status: 404 });
 }
 
-async function handleProjectMembers(request: Request, projectId: string): Promise<Response> {
+async function handleProjectMembers(
+  request: Request,
+  projectId: string,
+): Promise<Response> {
   const auth = await requireUser(request);
   if (!auth) {
     return jsonResponse({ error: "Not authenticated." }, { status: 401 });
@@ -671,10 +1042,20 @@ async function handleProjectMembers(request: Request, projectId: string): Promis
           ? [body.userId]
           : [];
       if (userIds.length === 0) {
-        return jsonResponse({ error: "At least one userId is required." }, { status: 400 });
+        return jsonResponse(
+          { error: "At least one userId is required." },
+          { status: 400 },
+        );
       }
       const project = await addMembers(projectId, userIds, auth.id, auth.role);
-      if (!project) return jsonResponse({ error: "Project not found or you don't have permission to add members." }, { status: 404 });
+      if (!project)
+        return jsonResponse(
+          {
+            error:
+              "Project not found or you don't have permission to add members.",
+          },
+          { status: 404 },
+        );
       void logActivity({
         userId: auth.id,
         action: "project.member_added",
@@ -691,7 +1072,11 @@ async function handleProjectMembers(request: Request, projectId: string): Promis
   return jsonResponse({ error: "Not found." }, { status: 404 });
 }
 
-async function handleRemoveProjectMember(request: Request, projectId: string, userId: string): Promise<Response> {
+async function handleRemoveProjectMember(
+  request: Request,
+  projectId: string,
+  userId: string,
+): Promise<Response> {
   const auth = await requireUser(request);
   if (!auth) {
     return jsonResponse({ error: "Not authenticated." }, { status: 401 });
@@ -700,8 +1085,21 @@ async function handleRemoveProjectMember(request: Request, projectId: string, us
     return jsonResponse({ error: "Not found." }, { status: 404 });
   }
   const project = await removeMember(projectId, userId, auth.id, auth.role);
-  if (!project) return jsonResponse({ error: "Project not found, member not found, or you don't have permission." }, { status: 404 });
-  void logActivity({ userId: auth.id, action: "project.member_removed", entityType: "Project", entityId: projectId, metadata: { userId } });
+  if (!project)
+    return jsonResponse(
+      {
+        error:
+          "Project not found, member not found, or you don't have permission.",
+      },
+      { status: 404 },
+    );
+  void logActivity({
+    userId: auth.id,
+    action: "project.member_removed",
+    entityType: "Project",
+    entityId: projectId,
+    metadata: { userId },
+  });
   return jsonResponse({ project });
 }
 
@@ -714,7 +1112,9 @@ async function handleActivity(request: Request, url: URL): Promise<Response> {
     return jsonResponse({ error: "Access denied." }, { status: 403 });
   }
   const limitParam = url.searchParams.get("limit");
-  const limit = limitParam ? Math.min(Math.max(parseInt(limitParam, 10) || 100, 1), 500) : 100;
+  const limit = limitParam
+    ? Math.min(Math.max(parseInt(limitParam, 10) || 100, 1), 500)
+    : 100;
   const action = url.searchParams.get("action") ?? undefined;
   const userId = url.searchParams.get("userId") ?? undefined;
   const entries = await listActivity({ limit, action, userId });
@@ -746,14 +1146,26 @@ async function handleApiRequest(request: Request, url: URL): Promise<Response> {
   if (url.pathname.startsWith("/api/users/") && request.method === "POST") {
     return handleAdminUsers(request, url);
   }
-  if (url.pathname === "/api/projects" && (request.method === "GET" || request.method === "POST")) {
+  if (
+    url.pathname === "/api/projects" &&
+    (request.method === "GET" || request.method === "POST")
+  ) {
     return handleProjects(request);
+  }
+  if (
+    url.pathname === "/api/transformers" &&
+    (request.method === "GET" || request.method === "POST")
+  ) {
+    return handleTransformers(request);
   }
   if (url.pathname === "/api/activity" && request.method === "GET") {
     return handleActivity(request, url);
   }
   if (url.pathname.startsWith("/api/projects/")) {
-    const rest = url.pathname.slice("/api/projects/".length).split("/").filter(Boolean);
+    const rest = url.pathname
+      .slice("/api/projects/".length)
+      .split("/")
+      .filter(Boolean);
     // /api/projects/:id/members/:userId
     if (rest.length === 3 && rest[1] === "members") {
       return handleRemoveProjectMember(request, rest[0], rest[2]);
@@ -763,20 +1175,33 @@ async function handleApiRequest(request: Request, url: URL): Promise<Response> {
       return handleProjectMembers(request, rest[0]);
     }
     // /api/projects/:id
-    if (rest.length === 1 && ["GET", "PATCH", "POST", "DELETE"].includes(request.method)) {
+    if (
+      rest.length === 1 &&
+      ["GET", "PATCH", "POST", "DELETE"].includes(request.method)
+    ) {
       return handleProjectById(request, rest[0]);
     }
   }
-  if (url.pathname === "/api/tasks" && (request.method === "GET" || request.method === "POST")) {
+  if (
+    url.pathname === "/api/tasks" &&
+    (request.method === "GET" || request.method === "POST")
+  ) {
     return handleTasks(request, url);
   }
   if (url.pathname === "/api/tasks/clear-done" && request.method === "POST") {
     return handleClearDoneTasks(request);
   }
   if (url.pathname.startsWith("/api/tasks/")) {
-    const rest = url.pathname.slice("/api/tasks/".length).split("/").filter(Boolean);
+    const rest = url.pathname
+      .slice("/api/tasks/".length)
+      .split("/")
+      .filter(Boolean);
     // /api/tasks/:id/assignees/:userId/completion
-    if (rest.length === 4 && rest[1] === "assignees" && rest[3] === "completion") {
+    if (
+      rest.length === 4 &&
+      rest[1] === "assignees" &&
+      rest[3] === "completion"
+    ) {
       return handleTaskAssigneeCompletion(request, rest[0], rest[2]);
     }
     // /api/tasks/:id/assignees/:userId
@@ -788,7 +1213,10 @@ async function handleApiRequest(request: Request, url: URL): Promise<Response> {
       return handleTaskAssignees(request, rest[0]);
     }
     // /api/tasks/:id
-    if (rest.length === 1 && ["PATCH", "POST", "DELETE"].includes(request.method)) {
+    if (
+      rest.length === 1 &&
+      ["PATCH", "POST", "DELETE"].includes(request.method)
+    ) {
       return handleTaskById(request, url, rest[0]);
     }
   }
@@ -798,7 +1226,9 @@ async function handleApiRequest(request: Request, url: URL): Promise<Response> {
 
 // h3 swallows in-handler throws into a normal 500 Response with body
 // {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
-async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
+async function normalizeCatastrophicSsrResponse(
+  response: Response,
+): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) return response;
@@ -806,7 +1236,9 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   const body = await response.clone().text();
   if (!isH3SwallowedErrorBody(body)) return response;
 
-  console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
+  console.error(
+    consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`),
+  );
   return new Response(renderErrorPage(), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
@@ -815,7 +1247,10 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 
 function isH3SwallowedErrorBody(body: string): boolean {
   try {
-    const payload = JSON.parse(body) as { unhandled?: unknown; message?: unknown };
+    const payload = JSON.parse(body) as {
+      unhandled?: unknown;
+      message?: unknown;
+    };
     return payload.unhandled === true && payload.message === "HTTPError";
   } catch {
     return false;
@@ -832,7 +1267,9 @@ export default {
       }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response));
+      return withSecurityHeaders(
+        await normalizeCatastrophicSsrResponse(response),
+      );
     } catch (error) {
       console.error(error);
       return withSecurityHeaders(

@@ -1,5 +1,13 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
-import { ListChecks, LayoutDashboard, Columns3, Users, FolderKanban, History } from "lucide-react";
+import {
+  ListChecks,
+  LayoutDashboard,
+  Columns3,
+  Users,
+  FolderKanban,
+  History,
+  Zap,
+} from "lucide-react";
 
 import {
   Sidebar,
@@ -21,6 +29,7 @@ const items = [
   { title: "Tasks", url: "/", icon: ListChecks },
   { title: "Board", url: "/board", icon: Columns3 },
   { title: "Projects", url: "/projects", icon: FolderKanban },
+  { title: "Transformers", url: "/transformers", icon: Zap },
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
 ];
 
@@ -32,7 +41,11 @@ export function AppSidebar() {
   const visibleItems = [...items];
   if (user?.role === "ADMIN" || user?.role === "EDITOR") {
     visibleItems.push({ title: "Admin", url: "/admin", icon: Users });
-    visibleItems.push({ title: "Activity Log", url: "/activity", icon: History });
+    visibleItems.push({
+      title: "Activity Log",
+      url: "/activity",
+      icon: History,
+    });
   }
 
   const navigate = useNavigate();
@@ -47,7 +60,9 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader className="px-3 py-4 pl-12">
         {!collapsed && (
-          <span className="font-display text-lg leading-none text-foreground">Tasks</span>
+          <span className="font-display text-lg leading-none text-foreground">
+            UEDCL Desk
+          </span>
         )}
       </SidebarHeader>
       <SidebarContent>

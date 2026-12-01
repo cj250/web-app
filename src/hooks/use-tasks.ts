@@ -33,11 +33,12 @@ export const MAX_TITLE = 140;
 export const MAX_DESCRIPTION = 500;
 
 export const CATEGORIES = [
-  "Work",
-  "Personal",
-  "Shopping",
-  "Health",
-  "Learning",
+  "Fault Response",
+  "New Connections",
+  "Network Build",
+  "Inspection",
+  "Maintenance",
+  "Metering",
 ] as const;
 
 export function validateTitle(
@@ -140,7 +141,9 @@ export function useTasks(opts?: { projectId?: string }) {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.task) {
-          setTasks((prev) => prev.map((t) => (t.id === tempId ? data.task : t)));
+          setTasks((prev) =>
+            prev.map((t) => (t.id === tempId ? data.task : t)),
+          );
         } else {
           setTasks((prev) => prev.filter((t) => t.id !== tempId));
         }
@@ -152,20 +155,30 @@ export function useTasks(opts?: { projectId?: string }) {
     return optimistic;
   }, []);
 
-  const updateTask = useCallback((id: string, patch: Partial<Omit<Task, "id" | "createdAt" | "assignees" | "completionRate">>) => {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
-    authFetch(`/api/tasks/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(patch),
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.task) {
-          setTasks((prev) => prev.map((t) => (t.id === id ? data.task : t)));
-        }
+  const updateTask = useCallback(
+    (
+      id: string,
+      patch: Partial<
+        Omit<Task, "id" | "createdAt" | "assignees" | "completionRate">
+      >,
+    ) => {
+      setTasks((prev) =>
+        prev.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+      );
+      authFetch(`/api/tasks/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
       })
-      .catch(() => {});
-  }, []);
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.task) {
+            setTasks((prev) => prev.map((t) => (t.id === id ? data.task : t)));
+          }
+        })
+        .catch(() => {});
+    },
+    [],
+  );
 
   const removeTask = useCallback((id: string) => {
     setTasks((prev) => prev.filter((t) => t.id !== id));
@@ -193,27 +206,37 @@ export function useTasks(opts?: { projectId?: string }) {
 
   // Toggle one person's own completion on a (possibly shared) task, without
   // affecting anyone else assigned to it.
-  const toggleAssigneeCompletion = useCallback((taskId: string, userId: string, completed: boolean) => {
-    setTasks((prev) =>
-      prev.map((t) => {
-        if (t.id !== taskId) return t;
-        const assignees = t.assignees.map((a) => (a.userId === userId ? { ...a, completed } : a));
-        const completionRate = assignees.length > 0 ? assignees.filter((a) => a.completed).length / assignees.length : 0;
-        return { ...t, assignees, completionRate };
-      }),
-    );
-    authFetch(`/api/tasks/${taskId}/assignees/${userId}/completion`, {
-      method: "PATCH",
-      body: JSON.stringify({ completed }),
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.task) {
-          setTasks((prev) => prev.map((t) => (t.id === taskId ? data.task : t)));
-        }
+  const toggleAssigneeCompletion = useCallback(
+    (taskId: string, userId: string, completed: boolean) => {
+      setTasks((prev) =>
+        prev.map((t) => {
+          if (t.id !== taskId) return t;
+          const assignees = t.assignees.map((a) =>
+            a.userId === userId ? { ...a, completed } : a,
+          );
+          const completionRate =
+            assignees.length > 0
+              ? assignees.filter((a) => a.completed).length / assignees.length
+              : 0;
+          return { ...t, assignees, completionRate };
+        }),
+      );
+      authFetch(`/api/tasks/${taskId}/assignees/${userId}/completion`, {
+        method: "PATCH",
+        body: JSON.stringify({ completed }),
       })
-      .catch(() => {});
-  }, []);
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.task) {
+            setTasks((prev) =>
+              prev.map((t) => (t.id === taskId ? data.task : t)),
+            );
+          }
+        })
+        .catch(() => {});
+    },
+    [],
+  );
 
   const addAssignees = useCallback((taskId: string, userIds: string[]) => {
     return authFetch(`/api/tasks/${taskId}/assignees`, {
@@ -223,18 +246,24 @@ export function useTasks(opts?: { projectId?: string }) {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.task) {
-          setTasks((prev) => prev.map((t) => (t.id === taskId ? data.task : t)));
+          setTasks((prev) =>
+            prev.map((t) => (t.id === taskId ? data.task : t)),
+          );
         }
         return data?.task as Task | undefined;
       });
   }, []);
 
   const removeAssignee = useCallback((taskId: string, userId: string) => {
-    return authFetch(`/api/tasks/${taskId}/assignees/${userId}`, { method: "DELETE" })
+    return authFetch(`/api/tasks/${taskId}/assignees/${userId}`, {
+      method: "DELETE",
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.task) {
-          setTasks((prev) => prev.map((t) => (t.id === taskId ? data.task : t)));
+          setTasks((prev) =>
+            prev.map((t) => (t.id === taskId ? data.task : t)),
+          );
         }
       });
   }, []);
